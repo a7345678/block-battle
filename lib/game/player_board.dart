@@ -34,6 +34,8 @@ class PlayerBoard {
   int attackSent = 0;
   int pendingGarbage = 0;
   bool toppedOut = false;
+  int _lockDelayTicks = 0;
+  static const int lockDelayMax = 2;
 
   List<PieceType> get nextQueue => _bag.peek(5);
 
@@ -47,6 +49,7 @@ class PlayerBoard {
     attackSent = 0;
     pendingGarbage = 0;
     toppedOut = false;
+    _lockDelayTicks = 0;
     active = null;
     _spawn();
   }
@@ -80,6 +83,7 @@ class PlayerBoard {
     if (!_fits(active!, nr, nc)) return false;
     activeRow = nr;
     activeCol = nc;
+    if (dRow != 0 || dCol != 0) _lockDelayTicks = 0;
     return true;
   }
 
@@ -104,6 +108,7 @@ class PlayerBoard {
         active = rotated;
         activeRow = nr;
         activeCol = nc;
+        _lockDelayTicks = 0;
         return true;
       }
     }
@@ -241,7 +246,12 @@ class PlayerBoard {
 
   int tickGravity() {
     if (active == null || toppedOut) return 0;
-    if (softDrop()) return 0;
+    if (softDrop()) {
+      _lockDelayTicks = 0;
+      return 0;
+    }
+    _lockDelayTicks++;
+    if (_lockDelayTicks < lockDelayMax) return 0;
     return lockPiece();
   }
 }

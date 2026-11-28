@@ -17,7 +17,7 @@ class BattleController extends ChangeNotifier {
 
   BattlePhase phase = BattlePhase.ready;
   String? winnerName;
-  Duration gravityInterval = const Duration(milliseconds: 700);
+  Duration gravityInterval = const Duration(milliseconds: 850);
   Timer? _gravityTimer;
 
   void start() {

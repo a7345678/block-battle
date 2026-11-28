@@ -1,4 +1,4 @@
-package com.a7345678.tetris_battle
+package com.a7345678.tetrisbattle
 
 import io.flutter.embedding.android.FlutterActivity
 
