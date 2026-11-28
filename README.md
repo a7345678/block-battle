@@ -8,8 +8,11 @@ Flutter iOS-ready 单机同屏双人对战：经典俄罗斯方块 + 消行攻�
 | **Bundle ID** | `com.a7345678.tetrisbattle` |
 | **iOS** | 16.0+ |
 | **模式** | 同设备双人（键盘 / 桌面 / Web） |
+| **本地路径** | `/agent/repos/tetris-battle`（独立工程，非 Workplace EQ 改名） |
 
 产品脚手架（隐私 / App Store 取向）参考同作者仓库 [AI-Workplace-Training](https://github.com/a7345678/AI-Workplace-Training)；`PrivacyInfo.xcprivacy` 等上架取向亦参考 [ruancanghui-hub/lessdo](https://github.com/ruancanghui-hub/lessdo)，未复制其产品功能。
+
+GitHub：请新建 `a7345678/tetris-battle` 后 `git remote add origin … && git push -u origin main`（本环境 token 无法 `repo create`）。
 
 ## 已实现
 
