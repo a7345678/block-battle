@@ -4,7 +4,15 @@ import 'package:flutter/services.dart';
 import '../game/battle_controller.dart';
 import '../game/player_board.dart';
 import '../widgets/board_view.dart';
+import '../widgets/touch_controls.dart';
 
+/// Same-device 2P battle.
+///
+/// **Portrait (phone):** split top/bottom. P2 zone is at the top and rotated
+/// 180° so two people facing each other across the phone each see upright UI.
+/// Touch pads use pointer events (true multi-touch — both sides at once).
+///
+/// **Wide / landscape:** side-by-side boards + touch pads; keyboard still works.
 class BattleScreen extends StatefulWidget {
   const BattleScreen({super.key});
 
@@ -41,7 +49,6 @@ class _BattleScreenState extends State<BattleScreen> {
     }
     final key = event.logicalKey;
 
-    // P1
     if (key == LogicalKeyboardKey.keyA) {
       _battle.p1Left();
       return KeyEventResult.handled;
@@ -71,7 +78,6 @@ class _BattleScreenState extends State<BattleScreen> {
       return KeyEventResult.handled;
     }
 
-    // P2
     if (key == LogicalKeyboardKey.arrowLeft) {
       _battle.p2Left();
       return KeyEventResult.handled;
@@ -117,106 +123,55 @@ class _BattleScreenState extends State<BattleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Focus only for optional keyboard — does not gate touch.
     return Focus(
       focusNode: _focus,
-      autofocus: true,
       onKeyEvent: _onKey,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _focus.requestFocus(),
-        child: Scaffold(
-          body: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFF0A0F1C), Color(0xFF152238)],
-              ),
+      child: Scaffold(
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF0A0F1C), Color(0xFF152238)],
             ),
-            child: SafeArea(
-              child: ListenableBuilder(
-                listenable: _battle,
-                builder: (context, _) {
-                  return Stack(
-                    children: [
-                      Column(
-                        children: [
-                          _TopBar(battle: _battle),
-                          Expanded(
-                            child: LayoutBuilder(
-                              builder: (context, constraints) {
-                                final wide = constraints.maxWidth >= 720;
-                                if (wide) {
-                                  return Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Expanded(
-                                        child: _PlayerPane(
-                                          board: _battle.p1,
-                                          accent: _p1Accent,
-                                          controls:
-                                              'A D · S · W · J K · L',
-                                          finished: _battle.phase ==
-                                              BattlePhase.finished,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: _PlayerPane(
-                                          board: _battle.p2,
-                                          accent: _p2Accent,
-                                          controls:
-                                              '← → · ↓ · ↑ · 1 2 · 3',
-                                          finished: _battle.phase ==
-                                              BattlePhase.finished,
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                }
-                                return Column(
-                                  children: [
-                                    Expanded(
-                                      child: _PlayerPane(
-                                        board: _battle.p1,
-                                        accent: _p1Accent,
-                                        controls: 'A D S W · J K L',
-                                        finished: _battle.phase ==
-                                            BattlePhase.finished,
-                                        compact: true,
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: _PlayerPane(
-                                        board: _battle.p2,
-                                        accent: _p2Accent,
-                                        controls: '方向键 · 1 2 3',
-                                        finished: _battle.phase ==
-                                            BattlePhase.finished,
-                                        compact: true,
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                        ],
+          ),
+          child: SafeArea(
+            child: ListenableBuilder(
+              listenable: _battle,
+              builder: (context, _) {
+                return Stack(
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final portrait = constraints.maxHeight >=
+                            constraints.maxWidth * 0.95;
+                        if (portrait) {
+                          return _PortraitSplit(
+                            battle: _battle,
+                            p1Accent: _p1Accent,
+                            p2Accent: _p2Accent,
+                          );
+                        }
+                        return _LandscapeRow(
+                          battle: _battle,
+                          p1Accent: _p1Accent,
+                          p2Accent: _p2Accent,
+                        );
+                      },
+                    ),
+                    if (_battle.phase == BattlePhase.finished)
+                      _ResultOverlay(
+                        winnerName: _battle.winnerName ?? '',
+                        onRematch: () {
+                          _battle.rematch();
+                          _focus.requestFocus();
+                        },
+                        onHome: () => Navigator.of(context).pop(),
                       ),
-                      if (_battle.phase == BattlePhase.finished)
-                        _ResultOverlay(
-                          winnerName: _battle.winnerName ?? '',
-                          onRematch: () {
-                            _battle.rematch();
-                            _focus.requestFocus();
-                          },
-                          onHome: () => Navigator.of(context).pop(),
-                        ),
-                    ],
-                  );
-                },
-              ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -225,101 +180,257 @@ class _BattleScreenState extends State<BattleScreen> {
   }
 }
 
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.battle});
+/// Top = P2 (rotated 180°), bottom = P1. Independent touch zones.
+class _PortraitSplit extends StatelessWidget {
+  const _PortraitSplit({
+    required this.battle,
+    required this.p1Accent,
+    required this.p2Accent,
+  });
 
   final BattleController battle;
+  final Color p1Accent;
+  final Color p2Accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: RotatedBox(
+            quarterTurns: 2,
+            child: _PlayerZone(
+              board: battle.p2,
+              accent: p2Accent,
+              compact: true,
+              finished: battle.phase == BattlePhase.finished,
+              onLeft: battle.p2Left,
+              onRight: battle.p2Right,
+              onSoft: battle.p2Soft,
+              onHard: battle.p2Hard,
+              onRotateCw: battle.p2RotateCw,
+              onRotateCcw: battle.p2RotateCcw,
+              onHold: battle.p2Hold,
+              trailing: IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: '返回',
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.close, size: 18),
+              ),
+            ),
+          ),
+        ),
+        const _VsDivider(),
+        Expanded(
+          child: _PlayerZone(
+            board: battle.p1,
+            accent: p1Accent,
+            compact: true,
+            finished: battle.phase == BattlePhase.finished,
+            onLeft: battle.p1Left,
+            onRight: battle.p1Right,
+            onSoft: battle.p1Soft,
+            onHard: battle.p1Hard,
+            onRotateCw: battle.p1RotateCw,
+            onRotateCcw: battle.p1RotateCcw,
+            onHold: battle.p1Hold,
+            trailing: TextButton(
+              onPressed: battle.rematch,
+              child: const Text('重开', style: TextStyle(fontSize: 12)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _VsDivider extends StatelessWidget {
+  const _VsDivider();
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
-          IconButton(
-            tooltip: '返回',
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back),
-          ),
-          const Expanded(
+          Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.12))),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
-              '俄罗斯方块对战',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+              'VS · 双手可同时操作',
+              style: TextStyle(
+                fontSize: 10,
+                color: Colors.white.withValues(alpha: 0.4),
+              ),
             ),
           ),
-          TextButton(
-            onPressed: battle.rematch,
-            child: const Text('重开'),
-          ),
+          Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.12))),
         ],
       ),
     );
   }
 }
 
-class _PlayerPane extends StatelessWidget {
-  const _PlayerPane({
+class _LandscapeRow extends StatelessWidget {
+  const _LandscapeRow({
+    required this.battle,
+    required this.p1Accent,
+    required this.p2Accent,
+  });
+
+  final BattleController battle;
+  final Color p1Accent;
+  final Color p2Accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: '返回',
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back),
+              ),
+              const Expanded(
+                child: Text(
+                  '俄罗斯方块对战',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                ),
+              ),
+              TextButton(
+                onPressed: battle.rematch,
+                child: const Text('重开'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(
+                child: _PlayerZone(
+                  board: battle.p1,
+                  accent: p1Accent,
+                  finished: battle.phase == BattlePhase.finished,
+                  onLeft: battle.p1Left,
+                  onRight: battle.p1Right,
+                  onSoft: battle.p1Soft,
+                  onHard: battle.p1Hard,
+                  onRotateCw: battle.p1RotateCw,
+                  onRotateCcw: battle.p1RotateCcw,
+                  onHold: battle.p1Hold,
+                ),
+              ),
+              Expanded(
+                child: _PlayerZone(
+                  board: battle.p2,
+                  accent: p2Accent,
+                  finished: battle.phase == BattlePhase.finished,
+                  onLeft: battle.p2Left,
+                  onRight: battle.p2Right,
+                  onSoft: battle.p2Soft,
+                  onHard: battle.p2Hard,
+                  onRotateCw: battle.p2RotateCw,
+                  onRotateCcw: battle.p2RotateCcw,
+                  onHold: battle.p2Hold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PlayerZone extends StatelessWidget {
+  const _PlayerZone({
     required this.board,
     required this.accent,
-    required this.controls,
+    required this.onLeft,
+    required this.onRight,
+    required this.onSoft,
+    required this.onHard,
+    required this.onRotateCw,
+    required this.onRotateCcw,
+    required this.onHold,
     required this.finished,
     this.compact = false,
+    this.trailing,
   });
 
   final PlayerBoard board;
   final Color accent;
-  final String controls;
+  final VoidCallback onLeft;
+  final VoidCallback onRight;
+  final VoidCallback onSoft;
+  final VoidCallback onHard;
+  final VoidCallback onRotateCw;
+  final VoidCallback onRotateCcw;
+  final VoidCallback onHold;
   final bool finished;
   final bool compact;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 6 : 10,
+        vertical: compact ? 2 : 6,
+      ),
       child: Column(
         children: [
           Row(
             children: [
               Container(
-                width: 8,
-                height: 8,
+                width: 7,
+                height: 7,
                 decoration: BoxDecoration(
                   color: accent,
                   shape: BoxShape.circle,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Text(
                 board.name,
                 style: TextStyle(
                   color: accent,
                   fontWeight: FontWeight.w700,
+                  fontSize: compact ? 12 : 14,
                 ),
               ),
               const Spacer(),
               Text(
-                '消行 ${board.linesCleared} · 攻击 ${board.attackSent}'
-                '${board.pendingGarbage > 0 ? ' · 待收 ${board.pendingGarbage}' : ''}',
+                '消${board.linesCleared} · 攻${board.attackSent}'
+                '${board.pendingGarbage > 0 ? ' · 待${board.pendingGarbage}' : ''}',
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.55),
-                  fontSize: 12,
+                  color: Colors.white.withValues(alpha: 0.5),
+                  fontSize: compact ? 10 : 12,
                 ),
               ),
+              if (trailing != null) trailing!,
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 2),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _SideColumn(
+                _SideRail(
                   title: '暂存',
                   accent: accent,
-                  child: MiniPiece(type: board.hold, size: compact ? 40 : 52),
+                  child: MiniPiece(type: board.hold, size: compact ? 32 : 48),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 4),
                 Expanded(
+                  flex: 5,
                   child: Center(
                     child: BoardView(
                       board: board,
@@ -328,8 +439,8 @@ class _PlayerPane extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                _SideColumn(
+                const SizedBox(width: 4),
+                _SideRail(
                   title: '下一个',
                   accent: accent,
                   child: Column(
@@ -337,8 +448,8 @@ class _PlayerPane extends StatelessWidget {
                     children: [
                       for (final t in board.nextQueue.take(compact ? 3 : 5))
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: MiniPiece(type: t, size: compact ? 36 : 44),
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: MiniPiece(type: t, size: compact ? 28 : 40),
                         ),
                     ],
                   ),
@@ -346,25 +457,27 @@ class _PlayerPane extends StatelessWidget {
               ],
             ),
           ),
-          if (!compact)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                controls,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.4),
-                  fontSize: 11,
-                ),
-              ),
-            ),
+          const SizedBox(height: 4),
+          // Touch zone — independent of the other player's zone (multi-touch).
+          TouchControls(
+            accent: accent,
+            compact: compact,
+            onLeft: onLeft,
+            onRight: onRight,
+            onSoft: onSoft,
+            onHard: onHard,
+            onRotateCw: onRotateCw,
+            onRotateCcw: onRotateCcw,
+            onHold: onHold,
+          ),
         ],
       ),
     );
   }
 }
 
-class _SideColumn extends StatelessWidget {
-  const _SideColumn({
+class _SideRail extends StatelessWidget {
+  const _SideRail({
     required this.title,
     required this.child,
     required this.accent,
@@ -377,18 +490,18 @@ class _SideColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 64,
+      width: 52,
       child: Column(
         children: [
           Text(
             title,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 10,
               color: accent.withValues(alpha: 0.85),
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Expanded(
             child: Align(
               alignment: Alignment.topCenter,
@@ -453,14 +566,6 @@ class _ResultOverlay extends StatelessWidget {
                   TextButton(
                     onPressed: onHome,
                     child: const Text('返回首页'),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '按 Enter 再来一局',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white.withValues(alpha: 0.35),
-                    ),
                   ),
                 ],
               ),

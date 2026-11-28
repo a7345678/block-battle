@@ -64,7 +64,7 @@ class HomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          '单机同屏双人对战 · 经典规则 · 消行攻击',
+                          '同机双人 · 竖屏对坐 · 双手可同时触控',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.72),
@@ -95,21 +95,22 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 28),
-                        _ControlsHint(
-                          title: '玩家 1',
-                          color: const Color(0xFF2EC4B6),
+                        _Hint(
+                          title: '手机竖屏',
+                          color: cs.primary,
                           lines: const [
-                            'A / D 左右 · S 软降 · W 硬降',
-                            'J / K 旋转 · L 暂存',
+                            '上半屏：玩家 2（画面旋转 180°，对坐朝向）',
+                            '下半屏：玩家 1',
+                            '两侧触控板可同时按下（真·多指）',
                           ],
                         ),
                         const SizedBox(height: 14),
-                        _ControlsHint(
-                          title: '玩家 2',
+                        _Hint(
+                          title: '桌面 / Web 键盘（可选）',
                           color: const Color(0xFFF4A261),
                           lines: const [
-                            '← / → 左右 · ↓ 软降 · ↑ 硬降',
-                            '数字 1 / 2 旋转 · 3 暂存',
+                            'P1：A D · S · W · J K · L',
+                            'P2：← → · ↓ · ↑ · 1 2 · 3',
                           ],
                         ),
                       ],
@@ -125,8 +126,8 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _ControlsHint extends StatelessWidget {
-  const _ControlsHint({
+class _Hint extends StatelessWidget {
+  const _Hint({
     required this.title,
     required this.color,
     required this.lines,
