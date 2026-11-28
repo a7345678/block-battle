@@ -46,9 +46,7 @@ class BattleController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _afterMove({int attackFromP1 = 0, int attackFromP2 = 0}) {
-    if (attackFromP1 > 0) p2.queueGarbage(attackFromP1);
-    if (attackFromP2 > 0) p1.queueGarbage(attackFromP2);
+  void _afterMove() {
     _checkWinner();
     notifyListeners();
   }
