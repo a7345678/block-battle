@@ -64,11 +64,11 @@ class HomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          '同机双人 · 竖屏对坐 · 双手可同时触控',
+                          '竖屏对坐 · 上端玩家1（180°）· 下端玩家2 · 双手同时触控',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.72),
-                            fontSize: 16,
+                            fontSize: 15,
                             height: 1.4,
                           ),
                         ),
@@ -96,12 +96,12 @@ class HomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 28),
                         _Hint(
-                          title: '手机竖屏',
+                          title: '手机竖屏（对坐）',
                           color: cs.primary,
                           lines: const [
-                            '上半屏：玩家 2（画面旋转 180°，对坐朝向）',
-                            '下半屏：玩家 1',
-                            '两侧触控板可同时按下（真·多指）',
+                            '上半屏：玩家 1（整区旋转 180°）+ 顶端触控',
+                            '下半屏：玩家 2 + 底端触控',
+                            '← → 旋 软降 硬降；点 HOLD 暂存；双手可同时按',
                           ],
                         ),
                         const SizedBox(height: 14),

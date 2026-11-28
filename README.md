@@ -12,11 +12,17 @@ Flutter iOS-ready **单机同屏双人对战**：经典俄罗斯方块 + 消行�
 
 产品脚手架（隐私 / App Store 取向）参考同作者仓库 [AI-Workplace-Training](https://github.com/a7345678/AI-Workplace-Training)；`PrivacyInfo.xcprivacy` 等上架取向亦参考 [ruancanghui-hub/lessdo](https://github.com/ruancanghui-hub/lessdo)，未复制其产品功能。
 
-## 布局（竖屏）
+## 布局（竖屏 · 对坐）
 
-**上下对坐分割**：上半屏 = 玩家 2（整区旋转 180°），下半屏 = 玩家 1。两人分坐手机两端时各自画面正向，触控板互不抢占——按钮用 `Listener` / pointer down，**双手可同时按下**。
+对齐原型 `media/tetris-battle/tetris-mobile-2p-prototype.jpg`：
 
-横屏 / 宽屏：左右并排 + 各自触控板；键盘仍可用。
+- **上半屏**：玩家 1，整区旋转 180°，触控条在手机顶端外侧  
+- **下半屏**：玩家 2，正向，触控条在手机底端外侧  
+- 棋盘两侧：NEXT / HOLD（点 HOLD 暂存）  
+- 中间状态条：对战中 + 双方待收垃圾行  
+- 触控用 `Listener` pointer-down，**双手可同时按下**（非轮流独占）
+
+横屏 / 宽屏：左右并排 + 各自触控条；键盘仍可用。
 
 ## 已实现
 

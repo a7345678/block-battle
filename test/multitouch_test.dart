@@ -24,9 +24,7 @@ void main() {
                       onRight: battle.p2Right,
                       onSoft: battle.p2Soft,
                       onHard: () {},
-                      onRotateCw: () {},
-                      onRotateCcw: () {},
-                      onHold: () {},
+                      onRotate: () {},
                     ),
                   ),
                 ),
@@ -38,9 +36,7 @@ void main() {
                       onRight: battle.p1Right,
                       onSoft: battle.p1Soft,
                       onHard: () {},
-                      onRotateCw: () {},
-                      onRotateCcw: () {},
-                      onHold: () {},
+                      onRotate: () {},
                     ),
                   ),
                 ),
@@ -51,14 +47,13 @@ void main() {
       ),
     );
 
-    // Find "右" labels — one in each pad (P2 top, P1 bottom).
-    final rights = find.text('右');
+    // Each pad has chevron_right as the 2nd button.
+    final rights = find.byIcon(Icons.chevron_right);
     expect(rights, findsNWidgets(2));
 
     final p2Right = tester.getCenter(rights.at(0));
     final p1Right = tester.getCenter(rights.at(1));
 
-    // Start both pointers before either lifts — true multi-touch.
     final g2 = await tester.startGesture(p2Right);
     final g1 = await tester.startGesture(p1Right);
     await tester.pump();

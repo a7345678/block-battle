@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// On-screen pad for one player.
+/// Single-row edge pad matching the mobile prototype:
+/// ←  →  旋  软降  硬降
 ///
-/// Uses [Listener] + pointer IDs (not GestureArena taps) so **both players can
-/// press at the same time** — each button reacts to its own pointer independently.
+/// Uses [Listener] pointer-down (not GestureArena) so both players can press
+/// at the same time.
 class TouchControls extends StatelessWidget {
   const TouchControls({
     super.key,
@@ -12,9 +13,7 @@ class TouchControls extends StatelessWidget {
     required this.onRight,
     required this.onSoft,
     required this.onHard,
-    required this.onRotateCw,
-    required this.onRotateCcw,
-    required this.onHold,
+    required this.onRotate,
     this.compact = false,
   });
 
@@ -23,84 +22,51 @@ class TouchControls extends StatelessWidget {
   final VoidCallback onRight;
   final VoidCallback onSoft;
   final VoidCallback onHard;
-  final VoidCallback onRotateCw;
-  final VoidCallback onRotateCcw;
-  final VoidCallback onHold;
+  final VoidCallback onRotate;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final gap = compact ? 4.0 : 6.0;
-    final size = compact ? 42.0 : 50.0;
+    final gap = compact ? 5.0 : 8.0;
+    final size = compact ? 46.0 : 54.0;
     return FittedBox(
       fit: BoxFit.scaleDown,
-      child: Column(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _PtrBtn(
-                icon: Icons.rotate_left,
-                label: '旋',
-                accent: accent,
-                size: size,
-                onPress: onRotateCcw,
-              ),
-              SizedBox(width: gap),
-              _PtrBtn(
-                icon: Icons.keyboard_arrow_up,
-                label: '硬',
-                accent: accent,
-                size: size,
-                onPress: onHard,
-              ),
-              SizedBox(width: gap),
-              _PtrBtn(
-                icon: Icons.rotate_right,
-                label: '旋',
-                accent: accent,
-                size: size,
-                onPress: onRotateCw,
-              ),
-            ],
+          _PtrBtn(
+            icon: Icons.chevron_left,
+            accent: accent,
+            size: size,
+            onPress: onLeft,
           ),
-          SizedBox(height: gap),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _PtrBtn(
-                icon: Icons.keyboard_arrow_left,
-                label: '左',
-                accent: accent,
-                size: size,
-                onPress: onLeft,
-              ),
-              SizedBox(width: gap),
-              _PtrBtn(
-                icon: Icons.keyboard_arrow_down,
-                label: '软',
-                accent: accent,
-                size: size,
-                onPress: onSoft,
-              ),
-              SizedBox(width: gap),
-              _PtrBtn(
-                icon: Icons.keyboard_arrow_right,
-                label: '右',
-                accent: accent,
-                size: size,
-                onPress: onRight,
-              ),
-              SizedBox(width: gap),
-              _PtrBtn(
-                icon: Icons.swap_vert,
-                label: '存',
-                accent: accent,
-                size: size,
-                onPress: onHold,
-              ),
-            ],
+          SizedBox(width: gap),
+          _PtrBtn(
+            icon: Icons.chevron_right,
+            accent: accent,
+            size: size,
+            onPress: onRight,
+          ),
+          SizedBox(width: gap),
+          _PtrBtn(
+            icon: Icons.rotate_right,
+            accent: accent,
+            size: size,
+            onPress: onRotate,
+          ),
+          SizedBox(width: gap),
+          _PtrBtn(
+            icon: Icons.keyboard_arrow_down,
+            accent: accent,
+            size: size,
+            onPress: onSoft,
+          ),
+          SizedBox(width: gap),
+          _PtrBtn(
+            icon: Icons.keyboard_double_arrow_down,
+            accent: accent,
+            size: size,
+            onPress: onHard,
           ),
         ],
       ),
@@ -108,19 +74,15 @@ class TouchControls extends StatelessWidget {
   }
 }
 
-/// Pointer-driven button: fires on [PointerDownEvent] so concurrent fingers
-/// on different buttons do not wait on a single gesture arena winner.
 class _PtrBtn extends StatefulWidget {
   const _PtrBtn({
     required this.icon,
-    required this.label,
     required this.accent,
     required this.size,
     required this.onPress,
   });
 
   final IconData icon;
-  final String label;
   final Color accent;
   final double size;
   final VoidCallback onPress;
@@ -160,29 +122,17 @@ class _PtrBtnState extends State<_PtrBtn> {
         width: widget.size,
         height: widget.size,
         decoration: BoxDecoration(
-          color: widget.accent.withValues(alpha: pressed ? 0.45 : 0.18),
+          color: Colors.white.withValues(alpha: pressed ? 0.22 : 0.08),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: widget.accent.withValues(alpha: pressed ? 0.95 : 0.45),
+            color: widget.accent.withValues(alpha: pressed ? 0.95 : 0.55),
+            width: 1.2,
           ),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              widget.icon,
-              size: widget.size * 0.42,
-              color: widget.accent,
-            ),
-            Text(
-              widget.label,
-              style: TextStyle(
-                fontSize: widget.size * 0.2,
-                color: Colors.white.withValues(alpha: 0.75),
-                height: 1,
-              ),
-            ),
-          ],
+        child: Icon(
+          widget.icon,
+          size: widget.size * 0.5,
+          color: Colors.white.withValues(alpha: 0.92),
         ),
       ),
     );
