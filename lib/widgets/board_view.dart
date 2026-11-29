@@ -17,23 +17,15 @@ class BoardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: PlayerBoard.cols / PlayerBoard.rows,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: const Color(0xFF0B1220),
-          border: Border.all(color: accent.withValues(alpha: 0.85), width: 2),
-          boxShadow: [
-            BoxShadow(
-              color: accent.withValues(alpha: 0.25),
-              blurRadius: 18,
-              spreadRadius: 1,
-            ),
-          ],
-        ),
-        child: CustomPaint(
-          painter: _BoardPainter(board: board, dimmed: dimmed),
-        ),
+    // Parent sizes the board (keeps 10×20). Fill to maximize play area.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFF0B1220),
+        border: Border.all(color: accent.withValues(alpha: 0.8), width: 1.5),
+      ),
+      child: CustomPaint(
+        painter: _BoardPainter(board: board, dimmed: dimmed),
+        child: const SizedBox.expand(),
       ),
     );
   }
