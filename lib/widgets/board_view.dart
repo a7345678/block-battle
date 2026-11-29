@@ -20,6 +20,7 @@ class BoardView extends StatelessWidget {
   Widget build(BuildContext context) {
     // Parent sizes the board (keeps 10×20). Fill to maximize play area.
     final burst = board.clearBurst;
+    final blinded = board.isBlinded;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: const Color(0xFF0B1220),
@@ -38,9 +39,65 @@ class BoardView extends StatelessWidget {
               burst: burst,
               accent: accent,
             ),
+          // Blind fog — board-local, still operable (design).
+          if (blinded)
+            const IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xAA1A1F2E),
+                      Color(0xCC2A3148),
+                      Color(0xAA1A1F2E),
+                    ],
+                  ),
+                ),
+                child: SizedBox.expand(),
+              ),
+            ),
+          if (blinded)
+            IgnorePointer(
+              child: CustomPaint(
+                painter: _FogNoisePainter(seed: board.name.hashCode),
+                child: const SizedBox.expand(),
+              ),
+            ),
         ],
       ),
     );
+  }
+}
+
+class _FogNoisePainter extends CustomPainter {
+  _FogNoisePainter({required this.seed});
+
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rng = _Lcg(seed ^ 0x5f3759df);
+    final paint = Paint()..color = const Color(0x33FFFFFF);
+    for (var i = 0; i < 48; i++) {
+      final x = rng.nextDouble() * size.width;
+      final y = rng.nextDouble() * size.height;
+      final r = 6 + rng.nextDouble() * 18;
+      canvas.drawCircle(Offset(x, y), r, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _FogNoisePainter oldDelegate) =>
+      oldDelegate.seed != seed;
+}
+
+class _Lcg {
+  _Lcg(this._state);
+  int _state;
+  double nextDouble() {
+    _state = (1103515245 * _state + 12345) & 0x7fffffff;
+    return _state / 0x7fffffff;
   }
 }
 

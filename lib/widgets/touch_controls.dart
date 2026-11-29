@@ -15,6 +15,7 @@ class TouchControls extends StatelessWidget {
     required this.onHard,
     required this.onRotate,
     this.compact = false,
+    this.rotateLocked = false,
   });
 
   final Color accent;
@@ -24,6 +25,7 @@ class TouchControls extends StatelessWidget {
   final VoidCallback onHard;
   final VoidCallback onRotate;
   final bool compact;
+  final bool rotateLocked;
 
   @override
   Widget build(BuildContext context) {
@@ -53,9 +55,10 @@ class TouchControls extends StatelessWidget {
             SizedBox(width: gap),
             _PtrBtn(
               icon: Icons.rotate_right,
-              accent: accent,
+              accent: rotateLocked ? Colors.white38 : accent,
               size: size,
               onPress: onRotate,
+              disabled: rotateLocked,
             ),
             SizedBox(width: gap),
             _PtrBtn(
@@ -84,12 +87,14 @@ class _PtrBtn extends StatefulWidget {
     required this.accent,
     required this.size,
     required this.onPress,
+    this.disabled = false,
   });
 
   final IconData icon;
   final Color accent;
   final double size;
   final VoidCallback onPress;
+  final bool disabled;
 
   @override
   State<_PtrBtn> createState() => _PtrBtnState();
@@ -101,9 +106,11 @@ class _PtrBtnState extends State<_PtrBtn> {
   @override
   Widget build(BuildContext context) {
     final pressed = _activePointer != null;
+    final disabled = widget.disabled;
     return Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: (event) {
+        if (disabled) return;
         if (_activePointer != null) return;
         _activePointer = event.pointer;
         setState(() {});
@@ -126,17 +133,21 @@ class _PtrBtnState extends State<_PtrBtn> {
         width: widget.size,
         height: widget.size,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: pressed ? 0.22 : 0.08),
+          color: Colors.white.withValues(
+            alpha: disabled ? 0.04 : (pressed ? 0.22 : 0.08),
+          ),
           borderRadius: BorderRadius.circular(widget.size > 40 ? 10 : 7),
           border: Border.all(
-            color: widget.accent.withValues(alpha: pressed ? 0.95 : 0.55),
+            color: widget.accent.withValues(
+              alpha: disabled ? 0.25 : (pressed ? 0.95 : 0.55),
+            ),
             width: 1.1,
           ),
         ),
         child: Icon(
           widget.icon,
           size: widget.size * 0.52,
-          color: Colors.white.withValues(alpha: 0.92),
+          color: Colors.white.withValues(alpha: disabled ? 0.28 : 0.92),
         ),
       ),
     );

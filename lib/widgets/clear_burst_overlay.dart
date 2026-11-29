@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../game/player_board.dart';
+import '../game/tetromino.dart';
 
-/// Distinct explode / 炸裂 overlay for 1–4 line clears.
+/// Shatter / 炸裂 overlay: cleared blocks break into flying shards.
+/// Intensity scales with clear tier 1–4; effects stay band-local for 2P readability.
 class ClearBurstOverlay extends StatefulWidget {
   const ClearBurstOverlay({
     super.key,
@@ -22,23 +24,27 @@ class ClearBurstOverlay extends StatefulWidget {
 class _ClearBurstOverlayState extends State<ClearBurstOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
+  late final List<_Shard> _shards;
+  late final math.Random _rng;
 
   Duration get _duration {
     switch (widget.burst.lines.clamp(1, 4)) {
       case 1:
-        return const Duration(milliseconds: 280);
+        return const Duration(milliseconds: 380);
       case 2:
-        return const Duration(milliseconds: 360);
+        return const Duration(milliseconds: 480);
       case 3:
-        return const Duration(milliseconds: 440);
+        return const Duration(milliseconds: 600);
       default:
-        return const Duration(milliseconds: 560);
+        return const Duration(milliseconds: 760);
     }
   }
 
   @override
   void initState() {
     super.initState();
+    _rng = math.Random(widget.burst.id * 9973);
+    _shards = _buildShards(widget.burst, widget.accent, _rng);
     _ctrl = AnimationController(vsync: this, duration: _duration)..forward();
   }
 
@@ -54,12 +60,15 @@ class _ClearBurstOverlayState extends State<ClearBurstOverlay>
       child: AnimatedBuilder(
         animation: _ctrl,
         builder: (context, _) {
+          final raw = _ctrl.value;
+          final progress = Curves.easeOutCubic.transform(raw);
           return CustomPaint(
-            painter: _ClearBurstPainter(
-              progress: Curves.easeOutCubic.transform(_ctrl.value),
-              raw: _ctrl.value,
+            painter: _ShatterPainter(
+              progress: progress,
+              raw: raw,
               burst: widget.burst,
               accent: widget.accent,
+              shards: _shards,
             ),
             child: const SizedBox.expand(),
           );
@@ -69,158 +78,307 @@ class _ClearBurstOverlayState extends State<ClearBurstOverlay>
   }
 }
 
-class _ClearBurstPainter extends CustomPainter {
-  _ClearBurstPainter({
+class _Shard {
+  _Shard({
+    required this.origin,
+    required this.vx,
+    required this.vy,
+    required this.size,
+    required this.color,
+    required this.spin,
+    required this.sides,
+    required this.delay,
+  });
+
+  final Offset origin;
+  final double vx;
+  final double vy;
+  final double size;
+  final Color color;
+  final double spin;
+  final int sides;
+  final double delay;
+}
+
+List<_Shard> _buildShards(ClearBurst burst, Color accent, math.Random rng) {
+  final lines = burst.lines.clamp(1, 4);
+  final shardsPerCell = switch (lines) {
+    1 => 4,
+    2 => 6,
+    3 => 8,
+    _ => 10,
+  };
+  final speedMul = switch (lines) {
+    1 => 0.85,
+    2 => 1.15,
+    3 => 1.45,
+    _ => 1.85,
+  };
+
+  final out = <_Shard>[];
+  final cells = burst.cells;
+  if (cells.isEmpty) {
+    // Fallback: synthetic shards along cleared rows.
+    for (final r in burst.rows) {
+      for (var c = 0; c < PlayerBoard.cols; c++) {
+        out.addAll(
+          _shardsForCell(
+            row: r,
+            col: c,
+            color: accent,
+            count: shardsPerCell,
+            speedMul: speedMul,
+            rng: rng,
+          ),
+        );
+      }
+    }
+    return out;
+  }
+
+  for (final cell in cells) {
+    final color = cell.garbage
+        ? const Color(0xFF9CA3AF)
+        : Tetromino(cell.type, 0).color;
+    out.addAll(
+      _shardsForCell(
+        row: cell.row,
+        col: cell.col,
+        color: color,
+        count: shardsPerCell,
+        speedMul: speedMul,
+        rng: rng,
+      ),
+    );
+  }
+  return out;
+}
+
+List<_Shard> _shardsForCell({
+  required int row,
+  required int col,
+  required Color color,
+  required int count,
+  required double speedMul,
+  required math.Random rng,
+}) {
+  // Origins in normalized board space (col/row units); painter scales to size.
+  final cx = col + 0.5;
+  final cy = row + 0.5;
+  final list = <_Shard>[];
+  for (var i = 0; i < count; i++) {
+    final angle = rng.nextDouble() * math.pi * 2;
+    final speed = (0.55 + rng.nextDouble() * 1.4) * speedMul;
+    // Bias horizontal for row-clear feel; keep some vertical scatter.
+    final vx = math.cos(angle) * speed * (0.7 + rng.nextDouble() * 0.8);
+    final vy = math.sin(angle) * speed * 0.55 - (0.2 + rng.nextDouble() * 0.6);
+    list.add(
+      _Shard(
+        origin: Offset(cx, cy),
+        vx: vx,
+        vy: vy,
+        size: 0.18 + rng.nextDouble() * 0.28,
+        color: Color.lerp(
+          color,
+          Colors.white,
+          rng.nextDouble() * 0.25,
+        )!,
+        spin: (rng.nextDouble() - 0.5) * 8,
+        sides: 3 + rng.nextInt(3),
+        delay: rng.nextDouble() * 0.08,
+      ),
+    );
+  }
+  return list;
+}
+
+class _ShatterPainter extends CustomPainter {
+  _ShatterPainter({
     required this.progress,
     required this.raw,
     required this.burst,
     required this.accent,
+    required this.shards,
   });
 
   final double progress;
   final double raw;
   final ClearBurst burst;
   final Color accent;
+  final List<_Shard> shards;
 
   @override
   void paint(Canvas canvas, Size size) {
     final lines = burst.lines.clamp(1, 4);
+    final cellW = size.width / PlayerBoard.cols;
     final cellH = size.height / PlayerBoard.rows;
     final rows = burst.rows.isEmpty
         ? <int>[PlayerBoard.rows ~/ 2]
         : burst.rows;
 
+    // Brief band flash under shards (tier-scaled, localized).
+    _paintBandFlash(canvas, size, cellH, rows, lines);
+
+    // Flying shards = the main 炸裂 read.
+    _paintShards(canvas, cellW, cellH, lines);
+
+    // Tier garnish: sparks / rings / label — keep light so board stays readable.
     switch (lines) {
       case 1:
-        _paintSingle(canvas, size, cellH, rows);
         break;
       case 2:
-        _paintDouble(canvas, size, cellH, rows);
+        _paintSideSparks(canvas, size, cellH, rows);
         break;
       case 3:
-        _paintTriple(canvas, size, cellH, rows);
+        _paintShockRing(canvas, size, cellH, rows, const Color(0xFFFFB703));
         break;
       default:
-        _paintTetris(canvas, size, cellH, rows);
+        _paintTetrisGarnish(canvas, size, cellH, rows);
         break;
     }
   }
 
-  void _paintSingle(Canvas canvas, Size size, double cellH, List<int> rows) {
-    final fade = (1 - progress).clamp(0.0, 1.0);
+  void _paintBandFlash(
+    Canvas canvas,
+    Size size,
+    double cellH,
+    List<int> rows,
+    int lines,
+  ) {
+    final peak = (1 - (raw * 2.2).clamp(0.0, 1.0));
+    final alpha = switch (lines) {
+      1 => 0.35,
+      2 => 0.42,
+      3 => 0.5,
+      _ => 0.55,
+    };
     for (final r in rows) {
       final y = r * cellH;
-      final band = Rect.fromLTWH(0, y, size.width, cellH);
-      canvas.drawRect(
-        band,
-        Paint()..color = Colors.white.withValues(alpha: 0.55 * fade),
-      );
-      // thin sparks outward
-      final midY = y + cellH / 2;
-      for (var i = 0; i < 8; i++) {
-        final dir = i.isEven ? -1.0 : 1.0;
-        final x = size.width / 2 + dir * (8 + progress * (28 + i * 6));
-        canvas.drawCircle(
-          Offset(x, midY + (i % 3 - 1) * 3.0),
-          1.6 + (1 - progress) * 1.2,
-          Paint()..color = accent.withValues(alpha: 0.75 * fade),
-        );
-      }
-    }
-  }
-
-  void _paintDouble(Canvas canvas, Size size, double cellH, List<int> rows) {
-    final fade = (1 - progress).clamp(0.0, 1.0);
-    final cyan = const Color(0xFF5CE1FF);
-    for (final r in rows) {
-      final y = r * cellH;
-      final inflate = progress * 6;
+      final inflate = progress * (2.0 + lines);
       final band = Rect.fromLTWH(
         -inflate,
-        y - inflate * 0.35,
+        y - inflate * 0.25,
         size.width + inflate * 2,
-        cellH + inflate * 0.7,
+        cellH + inflate * 0.5,
       );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(band, const Radius.circular(3)),
-        Paint()..color = cyan.withValues(alpha: 0.42 * fade),
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(band.deflate(2), const Radius.circular(2)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..color = Colors.white.withValues(alpha: 0.7 * fade),
+      canvas.drawRect(
+        band,
+        Paint()..color = Colors.white.withValues(alpha: alpha * peak),
       );
     }
-    final cx = size.width / 2;
-    final cy = _bandCenterY(rows, cellH);
-    for (var i = 0; i < 16; i++) {
-      final a = (i / 16) * math.pi * 2 + progress * 0.8;
-      final dist = 10 + progress * (36 + (i % 4) * 8);
-      final p = Offset(cx + math.cos(a) * dist, cy + math.sin(a) * dist * 0.55);
-      canvas.drawCircle(
-        p,
-        2.2 * (1 - progress * 0.55),
-        Paint()..color = cyan.withValues(alpha: 0.85 * fade),
+    if (lines >= 4) {
+      // Short full-board punch, fades fast so opposite board stays readable.
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()..color = Colors.white.withValues(alpha: 0.18 * peak),
       );
     }
   }
 
-  void _paintTriple(Canvas canvas, Size size, double cellH, List<int> rows) {
-    final fade = (1 - Curves.easeIn.transform(progress)).clamp(0.0, 1.0);
-    final gold = const Color(0xFFFFB703);
-    final orange = const Color(0xFFF77F00);
-    final top = rows.reduce(math.min) * cellH;
-    final bottom = (rows.reduce(math.max) + 1) * cellH;
-    final band = Rect.fromLTRB(0, top, size.width, bottom);
-    canvas.drawRect(
-      band,
-      Paint()
-        ..shader = LinearGradient(
-          colors: [
-            gold.withValues(alpha: 0.55 * fade),
-            orange.withValues(alpha: 0.35 * fade),
-            gold.withValues(alpha: 0.55 * fade),
-          ],
-        ).createShader(band),
-    );
+  void _paintShards(
+    Canvas canvas,
+    double cellW,
+    double cellH,
+    int lines,
+  ) {
+    final gravity = 2.8 + lines * 0.55;
+    for (final s in shards) {
+      final localT = ((raw - s.delay) / (1 - s.delay)).clamp(0.0, 1.0);
+      if (localT <= 0) continue;
+      final t = Curves.easeOut.transform(localT);
+      final fade = (1 - Curves.easeIn.transform(localT)).clamp(0.0, 1.0);
+      if (fade < 0.02) continue;
 
+      final nx = s.origin.dx + s.vx * t * 3.2;
+      final ny = s.origin.dy + s.vy * t * 3.2 + gravity * t * t;
+      final cx = nx * cellW;
+      final cy = ny * cellH;
+      final radius = s.size * math.min(cellW, cellH) * (1 - t * 0.35);
+      final rot = s.spin * t;
+
+      canvas.save();
+      canvas.translate(cx, cy);
+      canvas.rotate(rot);
+      final path = _polygon(radius, s.sides);
+      canvas.drawPath(
+        path,
+        Paint()..color = s.color.withValues(alpha: 0.95 * fade),
+      );
+      // Tiny highlight edge for glass-break read.
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8
+          ..color = Colors.white.withValues(alpha: 0.55 * fade),
+      );
+      canvas.restore();
+    }
+  }
+
+  Path _polygon(double radius, int sides) {
+    final path = Path();
+    for (var i = 0; i < sides; i++) {
+      final a = -math.pi / 2 + i * math.pi * 2 / sides;
+      final p = Offset(math.cos(a) * radius, math.sin(a) * radius);
+      if (i == 0) {
+        path.moveTo(p.dx, p.dy);
+      } else {
+        path.lineTo(p.dx, p.dy);
+      }
+    }
+    path.close();
+    return path;
+  }
+
+  void _paintSideSparks(
+    Canvas canvas,
+    Size size,
+    double cellH,
+    List<int> rows,
+  ) {
+    final fade = (1 - progress).clamp(0.0, 1.0);
+    final cyan = const Color(0xFF5CE1FF);
+    final cy = _bandCenterY(rows, cellH);
+    for (var i = 0; i < 14; i++) {
+      final dir = i.isEven ? -1.0 : 1.0;
+      final x = size.width / 2 + dir * (12 + progress * (40 + i * 4));
+      canvas.drawCircle(
+        Offset(x, cy + (i % 3 - 1) * 4.0),
+        2.0 * (1 - progress * 0.5),
+        Paint()..color = cyan.withValues(alpha: 0.8 * fade),
+      );
+    }
+  }
+
+  void _paintShockRing(
+    Canvas canvas,
+    Size size,
+    double cellH,
+    List<int> rows,
+    Color color,
+  ) {
+    final fade = (1 - Curves.easeIn.transform(progress)).clamp(0.0, 1.0);
     final cx = size.width / 2;
-    final cy = (top + bottom) / 2;
-    final radius = 12 + progress * math.max(size.width, size.height) * 0.55;
+    final cy = _bandCenterY(rows, cellH);
+    final radius = 10 + progress * size.width * 0.55;
     canvas.drawCircle(
       Offset(cx, cy),
       radius,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.5 * (1 - progress * 0.6)
-        ..color = gold.withValues(alpha: 0.8 * fade),
+        ..strokeWidth = 3.2 * (1 - progress * 0.55)
+        ..color = color.withValues(alpha: 0.75 * fade),
     );
-    for (var i = 0; i < 22; i++) {
-      final a = (i / 22) * math.pi * 2;
-      final dist = 8 + progress * (48 + (i % 5) * 10);
-      final p = Offset(cx + math.cos(a) * dist, cy + math.sin(a) * dist);
-      canvas.drawCircle(
-        p,
-        2.8 * (1 - progress * 0.5),
-        Paint()..color = (i.isEven ? gold : orange).withValues(alpha: 0.9 * fade),
-      );
-    }
   }
 
-  void _paintTetris(Canvas canvas, Size size, double cellH, List<int> rows) {
+  void _paintTetrisGarnish(
+    Canvas canvas,
+    Size size,
+    double cellH,
+    List<int> rows,
+  ) {
     final fade = (1 - Curves.easeIn.transform(progress)).clamp(0.0, 1.0);
-    final flash = (1 - (raw * 2).clamp(0.0, 1.0));
-    // full-board flash
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = Colors.white.withValues(alpha: 0.28 * flash),
-    );
-
-    final top = rows.reduce(math.min) * cellH;
-    final bottom = (rows.reduce(math.max) + 1) * cellH;
-    final band = Rect.fromLTRB(0, top, size.width, bottom);
     final rainbow = const [
       Color(0xFFFF006E),
       Color(0xFFFFBE0B),
@@ -228,66 +386,41 @@ class _ClearBurstPainter extends CustomPainter {
       Color(0xFF8338EC),
       Color(0xFF06D6A0),
     ];
-    canvas.drawRect(
-      band,
-      Paint()
-        ..shader = LinearGradient(
-          colors: [
-            for (final c in rainbow) c.withValues(alpha: 0.7 * fade),
-          ],
-        ).createShader(band),
-    );
-
     final cx = size.width / 2;
-    final cy = (top + bottom) / 2;
-    for (var ring = 0; ring < 3; ring++) {
+    final cy = _bandCenterY(rows, cellH);
+    for (var ring = 0; ring < 2; ring++) {
       final radius =
-          16 + progress * (size.shortestSide * (0.35 + ring * 0.22));
+          14 + progress * (size.shortestSide * (0.28 + ring * 0.18));
       canvas.drawCircle(
         Offset(cx, cy),
         radius,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 4.2 - ring * 0.9
-          ..color = rainbow[ring % rainbow.length]
-              .withValues(alpha: 0.85 * fade),
-      );
-    }
-    for (var i = 0; i < 36; i++) {
-      final a = (i / 36) * math.pi * 2 + progress * 1.2;
-      final dist = 14 + progress * (70 + (i % 6) * 12);
-      final p = Offset(cx + math.cos(a) * dist, cy + math.sin(a) * dist);
-      canvas.drawCircle(
-        p,
-        3.4 * (1 - progress * 0.45),
-        Paint()
-          ..color = rainbow[i % rainbow.length].withValues(alpha: 0.95 * fade),
+          ..strokeWidth = 3.6 - ring
+          ..color =
+              rainbow[ring % rainbow.length].withValues(alpha: 0.7 * fade),
       );
     }
 
-    // punchy center label
     final tp = TextPainter(
       text: TextSpan(
         text: 'TETRIS',
         style: TextStyle(
-          color: Colors.white.withValues(alpha: 0.95 * fade),
+          color: Colors.white.withValues(alpha: 0.92 * fade),
           fontWeight: FontWeight.w900,
-          fontSize: 18 + 6 * (1 - progress),
-          letterSpacing: 2.2,
+          fontSize: 16 + 5 * (1 - progress),
+          letterSpacing: 2,
           shadows: [
             Shadow(
-              color: const Color(0xFFFF006E).withValues(alpha: 0.9 * fade),
-              blurRadius: 10,
+              color: const Color(0xFFFF006E).withValues(alpha: 0.85 * fade),
+              blurRadius: 8,
             ),
           ],
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(
-      canvas,
-      Offset(cx - tp.width / 2, cy - tp.height / 2),
-    );
+    tp.paint(canvas, Offset(cx - tp.width / 2, cy - tp.height / 2));
   }
 
   double _bandCenterY(List<int> rows, double cellH) {
@@ -297,7 +430,7 @@ class _ClearBurstPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _ClearBurstPainter oldDelegate) =>
+  bool shouldRepaint(covariant _ShatterPainter oldDelegate) =>
       oldDelegate.progress != progress ||
       oldDelegate.raw != raw ||
       oldDelegate.burst.id != burst.id;

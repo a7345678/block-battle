@@ -1,4 +1,5 @@
 import 'bag.dart';
+import 'items.dart';
 import 'tetromino.dart';
 
 class Cell {
@@ -9,7 +10,8 @@ class Cell {
 }
 
 class PlayerBoard {
-  PlayerBoard({this.name = '玩家'}) {
+  PlayerBoard({this.name = '玩家', ItemDropBag? itemBag})
+      : itemBag = itemBag ?? ItemDropBag() {
     _spawn();
   }
 
@@ -17,11 +19,13 @@ class PlayerBoard {
   static const int rows = 20;
 
   final String name;
+  final ItemDropBag itemBag;
 
   final List<List<Cell?>> grid =
       List.generate(rows, (_) => List<Cell?>.filled(cols, null));
 
   final SevenBag _bag = SevenBag();
+  final ItemInventory inventory = ItemInventory();
 
   Tetromino? active;
   int activeRow = 0;
@@ -32,16 +36,45 @@ class PlayerBoard {
 
   int linesCleared = 0;
   int attackSent = 0;
+  int score = 0;
   int pendingGarbage = 0;
   bool toppedOut = false;
   int _lockDelayTicks = 0;
   static const int lockDelayMax = 2;
 
+  /// Shield charges remaining (0–3).
+  int shieldCharges = 0;
+
+  /// Next outgoing garbage ignores opponent shield (one batch).
+  bool pierceArmed = false;
+
+  DateTime? doubleUntil;
+  DateTime? blindUntil;
+  DateTime? lockRotateUntil;
+
   /// Latest line-clear explode FX (1–4 tiers). UI keys off [ClearBurst.id].
   ClearBurst? clearBurst;
   int _burstSeq = 0;
 
+  ItemFeedback? itemFeedback;
+  int _itemFeedbackSeq = 0;
+
   List<PieceType> get nextQueue => _bag.peek(5);
+
+  bool get isBlinded {
+    final until = blindUntil;
+    return until != null && DateTime.now().isBefore(until);
+  }
+
+  bool get isRotateLocked {
+    final until = lockRotateUntil;
+    return until != null && DateTime.now().isBefore(until);
+  }
+
+  bool get hasDoubleActive {
+    final until = doubleUntil;
+    return until != null && DateTime.now().isBefore(until);
+  }
 
   void reset() {
     for (final row in grid) {
@@ -51,10 +84,18 @@ class PlayerBoard {
     holdUsed = false;
     linesCleared = 0;
     attackSent = 0;
+    score = 0;
     pendingGarbage = 0;
     toppedOut = false;
     _lockDelayTicks = 0;
     clearBurst = null;
+    itemFeedback = null;
+    shieldCharges = 0;
+    pierceArmed = false;
+    doubleUntil = null;
+    blindUntil = null;
+    lockRotateUntil = null;
+    inventory.clear();
     active = null;
     _spawn();
   }
@@ -94,6 +135,7 @@ class PlayerBoard {
 
   bool rotate(int dir) {
     if (active == null || toppedOut) return false;
+    if (isRotateLocked) return false;
     final rotated = active!.rotated(dir);
     const kicks = [
       (0, 0),
@@ -141,9 +183,10 @@ class PlayerBoard {
     return r;
   }
 
-  /// Lock active piece, clear lines, apply garbage. Returns attack lines to send.
-  int lockPiece() {
-    if (active == null || toppedOut) return 0;
+  /// Lock active piece, clear lines, apply pending garbage.
+  /// Returns attack lines to send (after cancel vs pending, before opponent shield).
+  LockResult lockPiece() {
+    if (active == null || toppedOut) return const LockResult();
     for (final (dr, dc) in active!.cells) {
       final r = activeRow + dr;
       final c = activeCol + dc;
@@ -154,24 +197,39 @@ class PlayerBoard {
     active = null;
 
     final fullRows = _findFullRows();
+    final shardCells = _snapshotFullRows(fullRows);
     final cleared = _clearLines();
     linesCleared += cleared;
+
+    var base = 0;
+    final drops = <ItemType>[];
     if (cleared > 0) {
+      base = baseScoreForClears(cleared.clamp(1, 4));
+      score += base;
       clearBurst = ClearBurst(
         id: ++_burstSeq,
         lines: cleared.clamp(1, 4),
         rows: List<int>.unmodifiable(fullRows),
+        cells: List<ClearedCell>.unmodifiable(shardCells),
       );
+      drops.addAll(itemBag.rollDrops(cleared.clamp(1, 4)));
+      _applyItemDrops(drops, cleared.clamp(1, 4));
     }
 
     var attack = _attackForClears(cleared);
+    if (attack > 0 && hasDoubleActive) {
+      attack *= 2;
+    }
+
     if (pendingGarbage > 0 && attack > 0) {
       final cancelled = pendingGarbage < attack ? pendingGarbage : attack;
       pendingGarbage -= cancelled;
       attack -= cancelled;
     }
 
+    var garbageInjected = 0;
     if (pendingGarbage > 0) {
+      garbageInjected = pendingGarbage;
       _injectGarbage(pendingGarbage);
       pendingGarbage = 0;
     }
@@ -179,7 +237,37 @@ class PlayerBoard {
     attackSent += attack;
     holdUsed = false;
     _spawn();
-    return attack;
+    return LockResult(
+      locked: true,
+      attack: attack,
+      cleared: cleared,
+      baseScore: base,
+      garbageInjected: garbageInjected,
+      pierce: pierceArmed && attack > 0,
+      drops: List<ItemType>.unmodifiable(drops),
+    );
+  }
+
+  void _applyItemDrops(List<ItemType> drops, int clearedTier) {
+    ItemFeedback? last;
+    for (final item in drops) {
+      if (inventory.tryAdd(item)) {
+        last = ItemFeedback(
+          id: ++_itemFeedbackSeq,
+          item: item,
+          overflowScore: 0,
+        );
+      } else {
+        final bonus = overflowScoreForClears(clearedTier);
+        score += bonus;
+        last = ItemFeedback(
+          id: ++_itemFeedbackSeq,
+          item: item,
+          overflowScore: bonus,
+        );
+      }
+    }
+    if (last != null) itemFeedback = last;
   }
 
   int _attackForClears(int cleared) {
@@ -203,6 +291,23 @@ class PlayerBoard {
     return out;
   }
 
+  List<ClearedCell> _snapshotFullRows(List<int> fullRows) {
+    final out = <ClearedCell>[];
+    for (final r in fullRows) {
+      for (var c = 0; c < cols; c++) {
+        final cell = grid[r][c];
+        if (cell == null) continue;
+        out.add(ClearedCell(
+          row: r,
+          col: c,
+          type: cell.type,
+          garbage: cell.garbage,
+        ));
+      }
+    }
+    return out;
+  }
+
   int _clearLines() {
     var cleared = 0;
     for (var r = rows - 1; r >= 0;) {
@@ -220,6 +325,21 @@ class PlayerBoard {
   void queueGarbage(int lines) {
     if (lines <= 0) return;
     pendingGarbage += lines;
+  }
+
+  /// Apply incoming attack with shield / pierce. Returns lines that land.
+  int receiveAttack(int lines, {required bool pierce}) {
+    if (lines <= 0) return 0;
+    var remaining = lines;
+    if (!pierce && shieldCharges > 0) {
+      final blocked = remaining < shieldCharges ? remaining : shieldCharges;
+      shieldCharges -= blocked;
+      remaining -= blocked;
+    }
+    if (remaining > 0) {
+      queueGarbage(remaining);
+    }
+    return remaining;
   }
 
   void _injectGarbage(int lines) {
@@ -240,6 +360,60 @@ class PlayerBoard {
       }
       grid[rows - 1] = row;
     }
+  }
+
+  /// Instantly inject garbage (item hammer), respecting shield unless [pierce].
+  int injectGarbageNow(int lines, {required bool pierce}) {
+    if (lines <= 0) return 0;
+    var remaining = lines;
+    if (!pierce && shieldCharges > 0) {
+      final blocked = remaining < shieldCharges ? remaining : shieldCharges;
+      shieldCharges -= blocked;
+      remaining -= blocked;
+    }
+    if (remaining > 0) {
+      _injectGarbage(remaining);
+    }
+    return remaining;
+  }
+
+  /// Clear up to [sweepMaxRows] bottom rows (including garbage).
+  int sweepBottom({int maxRows = sweepMaxRows}) {
+    var removed = 0;
+    while (removed < maxRows) {
+      final bottom = rows - 1;
+      if (grid[bottom].every((c) => c == null)) break;
+      grid.removeAt(bottom);
+      grid.insert(0, List<Cell?>.filled(cols, null));
+      removed++;
+    }
+    return removed;
+  }
+
+  void armShield() {
+    shieldCharges = shieldMaxCharges;
+  }
+
+  void armPierce() {
+    pierceArmed = true;
+  }
+
+  void armDouble() {
+    // Refresh to full duration (design: 刷新为新时长).
+    doubleUntil = DateTime.now().add(doubleBombDuration);
+  }
+
+  void applyBlind() {
+    blindUntil = DateTime.now().add(blindDuration);
+  }
+
+  void applyLockKey() {
+    lockRotateUntil = DateTime.now().add(lockKeyDuration);
+  }
+
+  /// Consume pierce flag after a successful outgoing attack batch.
+  void consumePierceIfArmed() {
+    if (pierceArmed) pierceArmed = false;
   }
 
   bool holdPiece() {
@@ -278,12 +452,12 @@ class PlayerBoard {
     if (_lockDelayTicks < lockDelayMax) {
       return const TickResult();
     }
-    final beforeLines = linesCleared;
-    final attack = lockPiece();
+    final result = lockPiece();
     return TickResult(
-      locked: true,
-      attack: attack,
-      cleared: linesCleared - beforeLines,
+      locked: result.locked,
+      attack: result.attack,
+      cleared: result.cleared,
+      pierce: result.pierce,
     );
   }
 }
@@ -293,11 +467,48 @@ class TickResult {
     this.locked = false,
     this.attack = 0,
     this.cleared = 0,
+    this.pierce = false,
   });
 
   final bool locked;
   final int attack;
   final int cleared;
+  final bool pierce;
+}
+
+class LockResult {
+  const LockResult({
+    this.locked = false,
+    this.attack = 0,
+    this.cleared = 0,
+    this.baseScore = 0,
+    this.garbageInjected = 0,
+    this.pierce = false,
+    this.drops = const [],
+  });
+
+  final bool locked;
+  final int attack;
+  final int cleared;
+  final int baseScore;
+  final int garbageInjected;
+  final bool pierce;
+  final List<ItemType> drops;
+}
+
+/// One locked cell snapshot used to spawn shatter shards.
+class ClearedCell {
+  const ClearedCell({
+    required this.row,
+    required this.col,
+    required this.type,
+    required this.garbage,
+  });
+
+  final int row;
+  final int col;
+  final PieceType type;
+  final bool garbage;
 }
 
 /// One-shot clear explode payload for board overlay (tiers 1–4).
@@ -306,9 +517,11 @@ class ClearBurst {
     required this.id,
     required this.lines,
     required this.rows,
+    this.cells = const [],
   });
 
   final int id;
   final int lines;
   final List<int> rows;
+  final List<ClearedCell> cells;
 }
