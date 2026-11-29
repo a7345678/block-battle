@@ -27,48 +27,52 @@ class TouchControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gap = compact ? 5.0 : 8.0;
-    final size = compact ? 46.0 : 54.0;
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _PtrBtn(
-            icon: Icons.chevron_left,
-            accent: accent,
-            size: size,
-            onPress: onLeft,
-          ),
-          SizedBox(width: gap),
-          _PtrBtn(
-            icon: Icons.chevron_right,
-            accent: accent,
-            size: size,
-            onPress: onRight,
-          ),
-          SizedBox(width: gap),
-          _PtrBtn(
-            icon: Icons.rotate_right,
-            accent: accent,
-            size: size,
-            onPress: onRotate,
-          ),
-          SizedBox(width: gap),
-          _PtrBtn(
-            icon: Icons.keyboard_arrow_down,
-            accent: accent,
-            size: size,
-            onPress: onSoft,
-          ),
-          SizedBox(width: gap),
-          _PtrBtn(
-            icon: Icons.keyboard_double_arrow_down,
-            accent: accent,
-            size: size,
-            onPress: onHard,
-          ),
-        ],
+    // Dense pads free vertical space for equal boards on phone.
+    final gap = compact ? 3.0 : 8.0;
+    final size = compact ? 36.0 : 54.0;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: compact ? 1 : 0),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _PtrBtn(
+              icon: Icons.chevron_left,
+              accent: accent,
+              size: size,
+              onPress: onLeft,
+            ),
+            SizedBox(width: gap),
+            _PtrBtn(
+              icon: Icons.chevron_right,
+              accent: accent,
+              size: size,
+              onPress: onRight,
+            ),
+            SizedBox(width: gap),
+            _PtrBtn(
+              icon: Icons.rotate_right,
+              accent: accent,
+              size: size,
+              onPress: onRotate,
+            ),
+            SizedBox(width: gap),
+            _PtrBtn(
+              icon: Icons.keyboard_arrow_down,
+              accent: accent,
+              size: size,
+              onPress: onSoft,
+            ),
+            SizedBox(width: gap),
+            _PtrBtn(
+              icon: Icons.keyboard_double_arrow_down,
+              accent: accent,
+              size: size,
+              onPress: onHard,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -123,15 +127,15 @@ class _PtrBtnState extends State<_PtrBtn> {
         height: widget.size,
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: pressed ? 0.22 : 0.08),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(widget.size > 40 ? 10 : 7),
           border: Border.all(
             color: widget.accent.withValues(alpha: pressed ? 0.95 : 0.55),
-            width: 1.2,
+            width: 1.1,
           ),
         ),
         child: Icon(
           widget.icon,
-          size: widget.size * 0.5,
+          size: widget.size * 0.52,
           color: Colors.white.withValues(alpha: 0.92),
         ),
       ),

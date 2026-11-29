@@ -64,11 +64,7 @@ class _BattleScreenState extends State<BattleScreen> {
       _battle.p1Hard();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.keyJ) {
-      _battle.p1RotateCcw();
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.keyK) {
+    if (key == LogicalKeyboardKey.keyE) {
       _battle.p1RotateCw();
       return KeyEventResult.handled;
     }
@@ -93,11 +89,7 @@ class _BattleScreenState extends State<BattleScreen> {
       _battle.p2Hard();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
-      _battle.p2RotateCcw();
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.digit2 || key == LogicalKeyboardKey.numpad2) {
+    if (key == LogicalKeyboardKey.shiftRight) {
       _battle.p2RotateCw();
       return KeyEventResult.handled;
     }
@@ -128,7 +120,9 @@ class _BattleScreenState extends State<BattleScreen> {
       child: Scaffold(
         body: Container(
           color: const Color(0xFF05070D),
+          // Minimal inset — keep notch/home clear but maximize boards.
           child: SafeArea(
+            minimum: const EdgeInsets.symmetric(vertical: 2),
             child: ListenableBuilder(
               listenable: _battle,
               builder: (context, _) {
@@ -233,7 +227,8 @@ class _CenterStatusBar extends StatelessWidget {
     final g1 = battle.p1.pendingGarbage;
     final g2 = battle.p2.pendingGarbage;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
         color: const Color(0xFF0C1220),
         border: Border.symmetric(
@@ -242,48 +237,87 @@ class _CenterStatusBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.favorite, size: 12, color: const Color(0xFF3DDC97)),
+          Text(
+            battle.phase == BattlePhase.playing ? '对战' : '结束',
+            style: TextStyle(
+              fontSize: 10,
+              color: Colors.white.withValues(alpha: 0.7),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(width: 4),
-          Text(
-            battle.phase == BattlePhase.playing ? '对战中' : '已结束',
-            style: TextStyle(
-              fontSize: 11,
-              color: Colors.white.withValues(alpha: 0.75),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const Spacer(),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+          _MiniIconBtn(
+            icon: Icons.close,
             tooltip: '返回',
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: Icon(Icons.close, size: 16, color: Colors.white.withValues(alpha: 0.5)),
+            onTap: () => Navigator.of(context).maybePop(),
           ),
-          TextButton(
-            onPressed: battle.rematch,
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: const Text('重开', style: TextStyle(fontSize: 11)),
-          ),
+          _MiniTextBtn(label: '重开', onTap: battle.rematch),
           const Spacer(),
-          Text(
-            '垃圾行',
-            style: TextStyle(
-              fontSize: 11,
-              color: Colors.white.withValues(alpha: 0.55),
-            ),
-          ),
-          const SizedBox(width: 6),
           _GarbagePips(count: g1, color: const Color(0xFF2EC4B6), label: '1'),
           const SizedBox(width: 4),
           _GarbagePips(count: g2, color: const Color(0xFFF4A261), label: '2'),
+          const Spacer(),
+          Text(
+            '消${battle.p1.linesCleared}/${battle.p2.linesCleared}',
+            style: TextStyle(
+              fontSize: 9,
+              color: Colors.white.withValues(alpha: 0.4),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _MiniIconBtn extends StatelessWidget {
+  const _MiniIconBtn({
+    required this.icon,
+    required this.onTap,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => onTap(),
+      child: SizedBox(
+        width: 24,
+        height: 24,
+        child: Icon(icon, size: 14, color: Colors.white.withValues(alpha: 0.5)),
+      ),
+    );
+    if (tooltip == null) return child;
+    return Tooltip(message: tooltip!, child: child);
+  }
+}
+
+class _MiniTextBtn extends StatelessWidget {
+  const _MiniTextBtn({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => onTap(),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            color: Colors.white.withValues(alpha: 0.7),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }
@@ -302,32 +336,34 @@ class _GarbagePips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shown = count.clamp(0, 8);
+    final shown = count.clamp(0, 6);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 9, color: color.withValues(alpha: 0.8)),
+          style: TextStyle(fontSize: 8, color: color.withValues(alpha: 0.85)),
         ),
         const SizedBox(width: 2),
-        ...List.generate(4, (i) {
+        ...List.generate(3, (i) {
           final on = i < shown;
           return Container(
-            width: 7,
-            height: 10,
+            width: 5,
+            height: 8,
             margin: const EdgeInsets.only(left: 1),
             decoration: BoxDecoration(
-              color: on ? const Color(0xFFE63946) : Colors.white.withValues(alpha: 0.08),
+              color: on
+                  ? const Color(0xFFE63946)
+                  : Colors.white.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(1),
             ),
           );
         }),
-        const SizedBox(width: 3),
+        const SizedBox(width: 2),
         Text(
           '$count',
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 10,
             fontWeight: FontWeight.w700,
             color: count > 0 ? const Color(0xFFE63946) : Colors.white38,
           ),
@@ -337,7 +373,7 @@ class _GarbagePips extends StatelessWidget {
   }
 }
 
-/// One player's end: board + NEXT/HOLD, then outer-edge touch row.
+/// One player's end: maximize equal board area; dense NEXT/HOLD + outer pad.
 class _PlayerEnd extends StatelessWidget {
   const _PlayerEnd({
     required this.board,
@@ -361,68 +397,101 @@ class _PlayerEnd extends StatelessWidget {
   final VoidCallback onHold;
   final bool finished;
 
+  static const double _sideW = 38;
+
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      padding: const EdgeInsets.fromLTRB(2, 1, 2, 1),
       child: Column(
         children: [
-          // Board cluster (toward center of phone)
-          Text(
-            board.name,
-            style: TextStyle(
-              color: accent,
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(height: 2),
+          // Board cluster fills remaining height (equal flex from parent).
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _SideBox(
-                  title: 'NEXT',
+                  width: _sideW,
+                  title: 'N',
                   accent: accent,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final t in board.nextQueue.take(3))
+                      for (final t in board.nextQueue.take(2))
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 2),
-                          child: MiniPiece(type: t, size: 30),
+                          padding: const EdgeInsets.only(bottom: 1),
+                          child: MiniPiece(type: t, size: 22),
                         ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '攻${board.attackSent}',
+                        style: TextStyle(
+                          fontSize: 8,
+                          color: Colors.white.withValues(alpha: 0.4),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 2),
                 Expanded(
-                  child: Center(
-                    child: BoardView(
-                      board: board,
-                      accent: accent,
-                      dimmed: finished && board.toppedOut,
-                    ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // Fit largest 10×20 board into the equal half.
+                      final maxW = constraints.maxWidth;
+                      final maxH = constraints.maxHeight;
+                      final byHeight = maxH * PlayerBoard.cols / PlayerBoard.rows;
+                      final boardW =
+                          maxW < byHeight ? maxW : byHeight;
+                      return Center(
+                        child: SizedBox(
+                          width: boardW,
+                          height: boardW * PlayerBoard.rows / PlayerBoard.cols,
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: BoardView(
+                                  board: board,
+                                  accent: accent,
+                                  dimmed: finished && board.toppedOut,
+                                ),
+                              ),
+                              Positioned(
+                                left: 3,
+                                top: 2,
+                                child: Text(
+                                  board.name,
+                                  style: TextStyle(
+                                    color: accent.withValues(alpha: 0.9),
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 9,
+                                    shadows: const [
+                                      Shadow(
+                                        color: Colors.black87,
+                                        blurRadius: 3,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 2),
                 _SideBox(
-                  title: 'HOLD',
+                  width: _sideW,
+                  title: 'H',
                   accent: accent,
                   onTap: onHold,
-                  child: MiniPiece(type: board.hold, size: 36),
+                  child: MiniPiece(type: board.hold, size: 26),
                 ),
               ],
             ),
           ),
-          Text(
-            '消${board.linesCleared} · 攻${board.attackSent}',
-            style: TextStyle(
-              fontSize: 10,
-              color: Colors.white.withValues(alpha: 0.4),
-            ),
-          ),
-          const SizedBox(height: 4),
           // Outer-edge pad (after RotatedBox on top half → physical top)
           TouchControls(
             accent: accent,
@@ -444,36 +513,38 @@ class _SideBox extends StatelessWidget {
     required this.title,
     required this.child,
     required this.accent,
+    required this.width,
     this.onTap,
   });
 
   final String title;
   final Widget child;
   final Color accent;
+  final double width;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final box = Container(
-      width: 56,
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+      width: width,
+      padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 1),
       decoration: BoxDecoration(
         color: const Color(0xFF0A101C),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: accent.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: accent.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
           Text(
             title,
             style: TextStyle(
-              fontSize: 9,
-              letterSpacing: 0.6,
+              fontSize: 8,
+              letterSpacing: 0.4,
               color: accent.withValues(alpha: 0.85),
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Expanded(child: Align(alignment: Alignment.topCenter, child: child)),
         ],
       ),
