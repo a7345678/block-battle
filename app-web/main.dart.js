@@ -23423,7 +23423,7 @@ $iF9:1}
 A.afi.prototype={
 $1(a){var s=A.cm().b
 s=s==null?null:s.canvasKitBaseUrl
-return(s==null?"https://www.gstatic.com/flutter-canvaskit/4d35714800b9266b6693a58e1225ecd7e9e45ed7/":s)+a},
+return(s==null?"canvaskit/":s)+a},
 $S:91}
 A.I0.prototype={
 git(){var s=this.b
