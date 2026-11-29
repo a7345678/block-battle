@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../game/battle_controller.dart';
 import '../game/player_board.dart';
 import '../widgets/board_view.dart';
+import '../widgets/item_inventory.dart';
 import '../widgets/touch_controls.dart';
 
 /// Same-device 2P battle.
@@ -12,6 +13,7 @@ import '../widgets/touch_controls.dart';
 /// - Top half: 玩家1, rotated 180°, touch pad on the outer (top) edge
 /// - Bottom half: 玩家2, upright, touch pad on the outer (bottom) edge
 /// - NEXT left / HOLD right; multi-touch via pointer Listener pads
+/// - Score strip + 2 item slots on outer edge (thumb zone)
 class BattleScreen extends StatefulWidget {
   const BattleScreen({super.key});
 
@@ -72,6 +74,14 @@ class _BattleScreenState extends State<BattleScreen> {
       _battle.p1Hold();
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
+      _battle.p1UseItem(0);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.digit2 || key == LogicalKeyboardKey.numpad2) {
+      _battle.p1UseItem(1);
+      return KeyEventResult.handled;
+    }
 
     if (key == LogicalKeyboardKey.arrowLeft) {
       _battle.p2Left();
@@ -95,6 +105,14 @@ class _BattleScreenState extends State<BattleScreen> {
     }
     if (key == LogicalKeyboardKey.digit3 || key == LogicalKeyboardKey.numpad3) {
       _battle.p2Hold();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.digit8 || key == LogicalKeyboardKey.numpad8) {
+      _battle.p2UseItem(0);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.digit9 || key == LogicalKeyboardKey.numpad9) {
+      _battle.p2UseItem(1);
       return KeyEventResult.handled;
     }
 
@@ -146,9 +164,23 @@ class _BattleScreenState extends State<BattleScreen> {
                         );
                       },
                     ),
+                    if (BattleController.showItemTip &&
+                        _battle.phase == BattlePhase.playing)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 8,
+                        child: _ItemTipBanner(
+                          onDismiss: _battle.dismissItemTip,
+                        ),
+                      ),
                     if (_battle.phase == BattlePhase.finished)
                       _ResultOverlay(
                         winnerName: _battle.winnerName ?? '',
+                        p1Score: _battle.p1.score,
+                        p2Score: _battle.p2.score,
+                        p1Attack: _battle.p1.attackSent,
+                        p2Attack: _battle.p2.attackSent,
                         onRematch: () {
                           _battle.rematch();
                           _focus.requestFocus();
@@ -195,6 +227,7 @@ class _PortraitOppositeEnds extends StatelessWidget {
               onHard: battle.p1Hard,
               onRotate: battle.p1RotateCw,
               onHold: battle.p1Hold,
+              onUseItem: battle.p1UseItem,
             ),
           ),
         ),
@@ -210,6 +243,7 @@ class _PortraitOppositeEnds extends StatelessWidget {
             onHard: battle.p2Hard,
             onRotate: battle.p2RotateCw,
             onHold: battle.p2Hold,
+            onUseItem: battle.p2UseItem,
           ),
         ),
       ],
@@ -258,10 +292,11 @@ class _CenterStatusBar extends StatelessWidget {
           _GarbagePips(count: g2, color: const Color(0xFFF4A261), label: '2'),
           const Spacer(),
           Text(
-            '消${battle.p1.linesCleared}/${battle.p2.linesCleared}',
+            '${battle.p1.score}/${battle.p2.score}',
             style: TextStyle(
               fontSize: 9,
-              color: Colors.white.withValues(alpha: 0.4),
+              fontWeight: FontWeight.w700,
+              color: Colors.white.withValues(alpha: 0.55),
             ),
           ),
         ],
@@ -384,6 +419,7 @@ class _PlayerEnd extends StatelessWidget {
     required this.onHard,
     required this.onRotate,
     required this.onHold,
+    required this.onUseItem,
     required this.finished,
   });
 
@@ -395,6 +431,7 @@ class _PlayerEnd extends StatelessWidget {
   final VoidCallback onHard;
   final VoidCallback onRotate;
   final VoidCallback onHold;
+  final void Function(int slot) onUseItem;
   final bool finished;
 
   static const double _sideW = 38;
@@ -422,14 +459,40 @@ class _PlayerEnd extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 1),
                           child: MiniPiece(type: t, size: 22),
                         ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '攻${board.attackSent}',
-                        style: TextStyle(
-                          fontSize: 8,
-                          color: Colors.white.withValues(alpha: 0.4),
+                      const SizedBox(height: 4),
+                      BoardScoreLabel(score: board.score, accent: accent),
+                      if (board.hasDoubleActive)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            '×2',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: accent.withValues(alpha: 0.9),
+                            ),
+                          ),
                         ),
-                      ),
+                      if (board.pierceArmed)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.north_east,
+                            size: 11,
+                            color: accent.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      if (board.shieldCharges > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Text(
+                            '盾${board.shieldCharges}',
+                            style: TextStyle(
+                              fontSize: 8,
+                              color: Colors.white.withValues(alpha: 0.55),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -440,9 +503,9 @@ class _PlayerEnd extends StatelessWidget {
                       // Fit largest 10×20 board into the equal half.
                       final maxW = constraints.maxWidth;
                       final maxH = constraints.maxHeight;
-                      final byHeight = maxH * PlayerBoard.cols / PlayerBoard.rows;
-                      final boardW =
-                          maxW < byHeight ? maxW : byHeight;
+                      final byHeight =
+                          maxH * PlayerBoard.cols / PlayerBoard.rows;
+                      final boardW = maxW < byHeight ? maxW : byHeight;
                       return Center(
                         child: SizedBox(
                           width: boardW,
@@ -474,6 +537,26 @@ class _PlayerEnd extends StatelessWidget {
                                   ),
                                 ),
                               ),
+                              if (board.itemFeedback != null &&
+                                  board.itemFeedback!.overflowScore > 0)
+                                Positioned(
+                                  right: 4,
+                                  top: 4,
+                                  child: Text(
+                                    '+${board.itemFeedback!.overflowScore}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: accent,
+                                      shadows: const [
+                                        Shadow(
+                                          color: Colors.black87,
+                                          blurRadius: 3,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -492,10 +575,19 @@ class _PlayerEnd extends StatelessWidget {
               ],
             ),
           ),
-          // Outer-edge pad (after RotatedBox on top half → physical top)
+          // Item slots in thumb zone (outer edge), then pad.
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 1),
+            child: ItemInventoryBar(
+              board: board,
+              accent: accent,
+              onUse: onUseItem,
+            ),
+          ),
           TouchControls(
             accent: accent,
             compact: true,
+            rotateLocked: board.isRotateLocked,
             onLeft: onLeft,
             onRight: onRight,
             onSoft: onSoft,
@@ -588,6 +680,7 @@ class _LandscapeRow extends StatelessWidget {
                   onHard: battle.p1Hard,
                   onRotate: battle.p1RotateCw,
                   onHold: battle.p1Hold,
+                  onUseItem: battle.p1UseItem,
                 ),
               ),
               Expanded(
@@ -601,6 +694,7 @@ class _LandscapeRow extends StatelessWidget {
                   onHard: battle.p2Hard,
                   onRotate: battle.p2RotateCw,
                   onHold: battle.p2Hold,
+                  onUseItem: battle.p2UseItem,
                 ),
               ),
             ],
@@ -611,14 +705,70 @@ class _LandscapeRow extends StatelessWidget {
   }
 }
 
+class _ItemTipBanner extends StatelessWidget {
+  const _ItemTipBanner({required this.onDismiss});
+
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => onDismiss(),
+      child: Material(
+        color: const Color(0xEE152033),
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Icon(
+                Icons.lightbulb_outline,
+                size: 16,
+                color: Colors.white.withValues(alpha: 0.7),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '消行得道具，点按使用',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withValues(alpha: 0.9),
+                  ),
+                ),
+              ),
+              Text(
+                '知道了',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.white.withValues(alpha: 0.55),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ResultOverlay extends StatelessWidget {
   const _ResultOverlay({
     required this.winnerName,
+    required this.p1Score,
+    required this.p2Score,
+    required this.p1Attack,
+    required this.p2Attack,
     required this.onRematch,
     required this.onHome,
   });
 
   final String winnerName;
+  final int p1Score;
+  final int p2Score;
+  final int p1Attack;
+  final int p2Attack;
   final VoidCallback onRematch;
   final VoidCallback onHome;
 
@@ -647,11 +797,28 @@ class _ResultOverlay extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    isDraw ? '双方同时见顶' : winnerName,
+                    isDraw ? '总分相同' : winnerName,
                     style: const TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
                       color: Color(0xFF2EC4B6),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    '分数  $p1Score  :  $p2Score',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.white.withValues(alpha: 0.75),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '垃圾  $p1Attack  :  $p2Attack',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.white.withValues(alpha: 0.45),
                     ),
                   ),
                   const SizedBox(height: 22),

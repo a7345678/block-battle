@@ -3,14 +3,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../audio/game_sfx.dart';
+import 'items.dart';
 import 'player_board.dart';
 
 enum BattlePhase { ready, playing, finished }
 
 class BattleController extends ChangeNotifier {
   BattleController() {
-    p1 = PlayerBoard(name: '玩家 1');
-    p2 = PlayerBoard(name: '玩家 2');
+    // Separate bags so each player has independent drop luck.
+    p1 = PlayerBoard(name: '玩家 1', itemBag: ItemDropBag());
+    p2 = PlayerBoard(name: '玩家 2', itemBag: ItemDropBag());
   }
 
   late PlayerBoard p1;
@@ -20,6 +22,10 @@ class BattleController extends ChangeNotifier {
   String? winnerName;
   Duration gravityInterval = const Duration(milliseconds: 850);
   Timer? _gravityTimer;
+  Timer? _fxTimer;
+
+  /// One-shot tip for first match in this process.
+  static bool showItemTip = true;
 
   void start() {
     p1.reset();
@@ -27,15 +33,38 @@ class BattleController extends ChangeNotifier {
     winnerName = null;
     phase = BattlePhase.playing;
     _restartGravity();
+    _restartFxTicker();
     GameSfx.start();
     notifyListeners();
   }
 
   void rematch() => start();
 
+  void dismissItemTip() {
+    if (!showItemTip) return;
+    showItemTip = false;
+    notifyListeners();
+  }
+
   void _restartGravity() {
     _gravityTimer?.cancel();
     _gravityTimer = Timer.periodic(gravityInterval, (_) => _onGravity());
+  }
+
+  /// Keeps timed FX (blind/lock/double) visually updating while playing.
+  void _restartFxTicker() {
+    _fxTimer?.cancel();
+    _fxTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      if (phase != BattlePhase.playing) return;
+      if (p1.isBlinded ||
+          p2.isBlinded ||
+          p1.isRotateLocked ||
+          p2.isRotateLocked ||
+          p1.hasDoubleActive ||
+          p2.hasDoubleActive) {
+        notifyListeners();
+      }
+    });
   }
 
   void _onGravity() {
@@ -50,7 +79,21 @@ class BattleController extends ChangeNotifier {
     final result = board.tickGravity();
     if (!result.locked) return;
     _playLockSfx(result);
-    if (result.attack > 0) toOpponent.queueGarbage(result.attack);
+    _deliverAttack(board, toOpponent, result.attack, pierce: result.pierce);
+  }
+
+  void _deliverAttack(
+    PlayerBoard attacker,
+    PlayerBoard defender,
+    int attack, {
+    required bool pierce,
+  }) {
+    if (attack <= 0) return;
+    final landed = defender.receiveAttack(attack, pierce: pierce);
+    if (pierce) attacker.consumePierceIfArmed();
+    if (landed > 0) {
+      attacker.score += landed * attackScorePerLandedLine;
+    }
   }
 
   void _playLockSfx(TickResult result) {
@@ -69,22 +112,27 @@ class BattleController extends ChangeNotifier {
 
   void _checkWinner() {
     if (phase != BattlePhase.playing) return;
-    if (p1.toppedOut && p2.toppedOut) {
-      phase = BattlePhase.finished;
-      winnerName = '平局';
-      _gravityTimer?.cancel();
+    if (!p1.toppedOut && !p2.toppedOut) return;
+
+    phase = BattlePhase.finished;
+    _gravityTimer?.cancel();
+    winnerName = _resolveWinner();
+    if (winnerName == '平局') {
       GameSfx.lose();
-    } else if (p1.toppedOut) {
-      phase = BattlePhase.finished;
-      winnerName = p2.name;
-      _gravityTimer?.cancel();
-      GameSfx.win();
-    } else if (p2.toppedOut) {
-      phase = BattlePhase.finished;
-      winnerName = p1.name;
-      _gravityTimer?.cancel();
+    } else {
       GameSfx.win();
     }
+  }
+
+  /// Top-out ends the match; winner by score → attackSent → draw.
+  String _resolveWinner() {
+    if (p1.score != p2.score) {
+      return p1.score > p2.score ? p1.name : p2.name;
+    }
+    if (p1.attackSent != p2.attackSent) {
+      return p1.attackSent > p2.attackSent ? p1.name : p2.name;
+    }
+    return '平局';
   }
 
   // --- P1 actions ---
@@ -108,7 +156,7 @@ class BattleController extends ChangeNotifier {
 
   void p1Hard() {
     if (phase != BattlePhase.playing) return;
-    _fixHardDrop(p1, toOpponent: p2);
+    _doHardDrop(p1, toOpponent: p2);
     _afterMove();
   }
 
@@ -129,6 +177,10 @@ class BattleController extends ChangeNotifier {
     if (p1.holdPiece()) GameSfx.rotate();
     _checkWinner();
     notifyListeners();
+  }
+
+  void p1UseItem(int slot) {
+    _useItem(p1, opponent: p2, slot: slot);
   }
 
   // --- P2 actions ---
@@ -152,7 +204,7 @@ class BattleController extends ChangeNotifier {
 
   void p2Hard() {
     if (phase != BattlePhase.playing) return;
-    _fixHardDrop(p2, toOpponent: p1);
+    _doHardDrop(p2, toOpponent: p1);
     _afterMove();
   }
 
@@ -175,24 +227,67 @@ class BattleController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _fixHardDrop(PlayerBoard board, {required PlayerBoard toOpponent}) {
+  void p2UseItem(int slot) {
+    _useItem(p2, opponent: p1, slot: slot);
+  }
+
+  void _useItem(PlayerBoard self, {required PlayerBoard opponent, required int slot}) {
+    if (phase != BattlePhase.playing) return;
+    dismissItemTip();
+    final item = self.inventory.take(slot);
+    if (item == null) return;
+
+    switch (item) {
+      case ItemType.garbageHammer:
+        final pierce = self.pierceArmed;
+        final landed = opponent.injectGarbageNow(
+          garbageHammerLines,
+          pierce: pierce,
+        );
+        if (pierce) self.consumePierceIfArmed();
+        self.attackSent += landed;
+        if (landed > 0) {
+          self.score += landed * attackScorePerLandedLine;
+          GameSfx.attack();
+        }
+      case ItemType.pierceArrow:
+        self.armPierce();
+      case ItemType.doubleBomb:
+        self.armDouble();
+      case ItemType.shield:
+        self.armShield();
+      case ItemType.sweep:
+        self.sweepBottom();
+      case ItemType.blind:
+        opponent.applyBlind();
+      case ItemType.lockKey:
+        opponent.applyLockKey();
+    }
+    _checkWinner();
+    notifyListeners();
+  }
+
+  void _doHardDrop(PlayerBoard board, {required PlayerBoard toOpponent}) {
     if (board.active == null || board.toppedOut) return;
     GameSfx.hard();
     while (board.softDrop()) {}
-    final beforeLines = board.linesCleared;
-    final attack = board.lockPiece();
-    final cleared = board.linesCleared - beforeLines;
-    // hard already played; only layer clear/attack tones on top
-    if (cleared > 0) {
-      GameSfx.clear(cleared);
-      if (attack > 0) GameSfx.attack();
+    final result = board.lockPiece();
+    if (result.cleared > 0) {
+      GameSfx.clear(result.cleared);
+      if (result.attack > 0) GameSfx.attack();
     }
-    if (attack > 0) toOpponent.queueGarbage(attack);
+    _deliverAttack(
+      board,
+      toOpponent,
+      result.attack,
+      pierce: result.pierce,
+    );
   }
 
   @override
   void dispose() {
     _gravityTimer?.cancel();
+    _fxTimer?.cancel();
     super.dispose();
   }
 }
