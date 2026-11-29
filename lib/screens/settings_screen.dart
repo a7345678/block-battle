@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../app.dart';
 import '../audio/game_sfx.dart';
+import '../audio/word_tts.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -28,6 +29,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (v) {
                 await GameSfx.unlock();
                 GameSfx.start();
+              }
+            },
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.record_voice_over_outlined),
+            title: const Text('单词朗读'),
+            subtitle: const Text('练单词时打首字母即朗读（系统 TTS）'),
+            value: WordTts.enabled,
+            onChanged: (v) async {
+              setState(() => WordTts.enabled = v);
+              if (v) {
+                await WordTts.unlock();
+                await WordTts.speak('hello');
+              } else {
+                await WordTts.stop();
               }
             },
           ),
