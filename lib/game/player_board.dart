@@ -244,14 +244,37 @@ class PlayerBoard {
     return true;
   }
 
-  int tickGravity() {
-    if (active == null || toppedOut) return 0;
+  /// Soft-drop or lock. [TickResult.locked] is true only when the piece locked.
+  TickResult tickGravity() {
+    if (active == null || toppedOut) {
+      return const TickResult();
+    }
     if (softDrop()) {
       _lockDelayTicks = 0;
-      return 0;
+      return const TickResult();
     }
     _lockDelayTicks++;
-    if (_lockDelayTicks < lockDelayMax) return 0;
-    return lockPiece();
+    if (_lockDelayTicks < lockDelayMax) {
+      return const TickResult();
+    }
+    final beforeLines = linesCleared;
+    final attack = lockPiece();
+    return TickResult(
+      locked: true,
+      attack: attack,
+      cleared: linesCleared - beforeLines,
+    );
   }
+}
+
+class TickResult {
+  const TickResult({
+    this.locked = false,
+    this.attack = 0,
+    this.cleared = 0,
+  });
+
+  final bool locked;
+  final int attack;
+  final int cleared;
 }

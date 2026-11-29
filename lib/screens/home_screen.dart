@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../audio/game_sfx.dart';
 import 'battle_screen.dart';
 import 'settings_screen.dart';
 
@@ -79,7 +80,9 @@ class HomeScreen extends StatelessWidget {
                             backgroundColor: cs.primary,
                             foregroundColor: const Color(0xFF06201C),
                           ),
-                          onPressed: () {
+                          onPressed: () async {
+                            await GameSfx.unlock();
+                            if (!context.mounted) return;
                             Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => const BattleScreen(),

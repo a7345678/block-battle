@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../audio/game_sfx.dart';
 import 'player_board.dart';
 
 enum BattlePhase { ready, playing, finished }
@@ -26,6 +27,7 @@ class BattleController extends ChangeNotifier {
     winnerName = null;
     phase = BattlePhase.playing;
     _restartGravity();
+    GameSfx.start();
     notifyListeners();
   }
 
@@ -38,12 +40,26 @@ class BattleController extends ChangeNotifier {
 
   void _onGravity() {
     if (phase != BattlePhase.playing) return;
-    final a1 = p1.tickGravity();
-    if (a1 > 0) p2.queueGarbage(a1);
-    final a2 = p2.tickGravity();
-    if (a2 > 0) p1.queueGarbage(a2);
+    _applyGravity(p1, toOpponent: p2);
+    _applyGravity(p2, toOpponent: p1);
     _checkWinner();
     notifyListeners();
+  }
+
+  void _applyGravity(PlayerBoard board, {required PlayerBoard toOpponent}) {
+    final result = board.tickGravity();
+    if (!result.locked) return;
+    _playLockSfx(result);
+    if (result.attack > 0) toOpponent.queueGarbage(result.attack);
+  }
+
+  void _playLockSfx(TickResult result) {
+    if (result.cleared > 0) {
+      GameSfx.clear(result.cleared);
+      if (result.attack > 0) GameSfx.attack();
+    } else {
+      GameSfx.lock();
+    }
   }
 
   void _afterMove() {
@@ -57,33 +73,36 @@ class BattleController extends ChangeNotifier {
       phase = BattlePhase.finished;
       winnerName = '平局';
       _gravityTimer?.cancel();
+      GameSfx.lose();
     } else if (p1.toppedOut) {
       phase = BattlePhase.finished;
       winnerName = p2.name;
       _gravityTimer?.cancel();
+      GameSfx.win();
     } else if (p2.toppedOut) {
       phase = BattlePhase.finished;
       winnerName = p1.name;
       _gravityTimer?.cancel();
+      GameSfx.win();
     }
   }
 
   // --- P1 actions ---
   void p1Left() {
     if (phase != BattlePhase.playing) return;
-    p1.move(0, -1);
+    if (p1.move(0, -1)) GameSfx.move();
     notifyListeners();
   }
 
   void p1Right() {
     if (phase != BattlePhase.playing) return;
-    p1.move(0, 1);
+    if (p1.move(0, 1)) GameSfx.move();
     notifyListeners();
   }
 
   void p1Soft() {
     if (phase != BattlePhase.playing) return;
-    p1.softDrop();
+    if (p1.softDrop()) GameSfx.soft();
     notifyListeners();
   }
 
@@ -95,19 +114,19 @@ class BattleController extends ChangeNotifier {
 
   void p1RotateCw() {
     if (phase != BattlePhase.playing) return;
-    p1.rotate(1);
+    if (p1.rotate(1)) GameSfx.rotate();
     notifyListeners();
   }
 
   void p1RotateCcw() {
     if (phase != BattlePhase.playing) return;
-    p1.rotate(-1);
+    if (p1.rotate(-1)) GameSfx.rotate();
     notifyListeners();
   }
 
   void p1Hold() {
     if (phase != BattlePhase.playing) return;
-    p1.holdPiece();
+    if (p1.holdPiece()) GameSfx.rotate();
     _checkWinner();
     notifyListeners();
   }
@@ -115,19 +134,19 @@ class BattleController extends ChangeNotifier {
   // --- P2 actions ---
   void p2Left() {
     if (phase != BattlePhase.playing) return;
-    p2.move(0, -1);
+    if (p2.move(0, -1)) GameSfx.move();
     notifyListeners();
   }
 
   void p2Right() {
     if (phase != BattlePhase.playing) return;
-    p2.move(0, 1);
+    if (p2.move(0, 1)) GameSfx.move();
     notifyListeners();
   }
 
   void p2Soft() {
     if (phase != BattlePhase.playing) return;
-    p2.softDrop();
+    if (p2.softDrop()) GameSfx.soft();
     notifyListeners();
   }
 
@@ -139,27 +158,35 @@ class BattleController extends ChangeNotifier {
 
   void p2RotateCw() {
     if (phase != BattlePhase.playing) return;
-    p2.rotate(1);
+    if (p2.rotate(1)) GameSfx.rotate();
     notifyListeners();
   }
 
   void p2RotateCcw() {
     if (phase != BattlePhase.playing) return;
-    p2.rotate(-1);
+    if (p2.rotate(-1)) GameSfx.rotate();
     notifyListeners();
   }
 
   void p2Hold() {
     if (phase != BattlePhase.playing) return;
-    p2.holdPiece();
+    if (p2.holdPiece()) GameSfx.rotate();
     _checkWinner();
     notifyListeners();
   }
 
   void _fixHardDrop(PlayerBoard board, {required PlayerBoard toOpponent}) {
     if (board.active == null || board.toppedOut) return;
+    GameSfx.hard();
     while (board.softDrop()) {}
+    final beforeLines = board.linesCleared;
     final attack = board.lockPiece();
+    final cleared = board.linesCleared - beforeLines;
+    // hard already played; only layer clear/attack tones on top
+    if (cleared > 0) {
+      GameSfx.clear(cleared);
+      if (attack > 0) GameSfx.attack();
+    }
     if (attack > 0) toOpponent.queueGarbage(attack);
   }
 

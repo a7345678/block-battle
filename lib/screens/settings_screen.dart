@@ -2,16 +2,35 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app.dart';
+import '../audio/game_sfx.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('设置')),
       body: ListView(
         children: [
+          SwitchListTile(
+            secondary: const Icon(Icons.volume_up_outlined),
+            title: const Text('音效'),
+            subtitle: const Text('移动 / 旋转 / 消行 / 胜负提示音'),
+            value: GameSfx.enabled,
+            onChanged: (v) async {
+              setState(() => GameSfx.enabled = v);
+              if (v) {
+                await GameSfx.unlock();
+                GameSfx.start();
+              }
+            },
+          ),
           ListTile(
             title: const Text('应用名称'),
             subtitle: Text(TetrisBattleApp.displayName),
