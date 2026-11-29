@@ -51,7 +51,7 @@ class GameSfx {
     }
   }
 
-  static Future<void> _play(String key) async {
+  static Future<void> _play(String key, {double volume = 0.85}) async {
     if (!enabled) return;
     if (!_ready) {
       await unlock();
@@ -59,6 +59,7 @@ class GameSfx {
     final player = _players[key];
     if (player == null) return;
     try {
+      await player.setVolume(volume);
       await player.seek(Duration.zero);
       await player.resume();
     } catch (e) {
@@ -66,19 +67,21 @@ class GameSfx {
     }
   }
 
-  static void move() => _play('move');
-  static void rotate() => _play('rotate');
-  static void soft() => _play('soft');
-  static void hard() => _play('hard');
-  static void lock() => _play('lock');
-  static void attack() => _play('attack');
-  static void start() => _play('start');
-  static void win() => _play('win');
-  static void lose() => _play('lose');
+  static void move() => _play('move', volume: 0.55);
+  static void rotate() => _play('rotate', volume: 0.65);
+  static void soft() => _play('soft', volume: 0.5);
+  static void hard() => _play('hard', volume: 0.8);
+  static void lock() => _play('lock', volume: 0.7);
+  static void attack() => _play('attack', volume: 0.9);
+  static void start() => _play('start', volume: 0.85);
+  static void win() => _play('win', volume: 0.95);
+  static void lose() => _play('lose', volume: 0.9);
 
+  /// Distinct SFX tiers: clear1 / clear2 / clear3 / clear4 (Tetris).
   static void clear(int lines) {
     final n = lines.clamp(1, 4);
-    _play('clear$n');
+    const vols = <int, double>{1: 0.78, 2: 0.88, 3: 0.96, 4: 1.0};
+    _play('clear$n', volume: vols[n]!);
   }
 
   static Future<void> dispose() async {

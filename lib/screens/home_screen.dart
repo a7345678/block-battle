@@ -136,8 +136,8 @@ class HomeScreen extends StatelessWidget {
                           title: '桌面 / Web 键盘（可选）',
                           color: const Color(0xFFF4A261),
                           lines: const [
-                            'P1：A D · S · W · J K · L',
-                            'P2：← → · ↓ · ↑ · 1 2 · 3',
+                            'P1：A D · S · W · E · L',
+                            'P2：← → · ↓ · ↑ · Right Shift · 3',
                           ],
                         ),
                       ],

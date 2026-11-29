@@ -37,6 +37,10 @@ class PlayerBoard {
   int _lockDelayTicks = 0;
   static const int lockDelayMax = 2;
 
+  /// Latest line-clear explode FX (1–4 tiers). UI keys off [ClearBurst.id].
+  ClearBurst? clearBurst;
+  int _burstSeq = 0;
+
   List<PieceType> get nextQueue => _bag.peek(5);
 
   void reset() {
@@ -50,6 +54,7 @@ class PlayerBoard {
     pendingGarbage = 0;
     toppedOut = false;
     _lockDelayTicks = 0;
+    clearBurst = null;
     active = null;
     _spawn();
   }
@@ -148,8 +153,16 @@ class PlayerBoard {
     }
     active = null;
 
+    final fullRows = _findFullRows();
     final cleared = _clearLines();
     linesCleared += cleared;
+    if (cleared > 0) {
+      clearBurst = ClearBurst(
+        id: ++_burstSeq,
+        lines: cleared.clamp(1, 4),
+        rows: List<int>.unmodifiable(fullRows),
+      );
+    }
 
     var attack = _attackForClears(cleared);
     if (pendingGarbage > 0 && attack > 0) {
@@ -180,6 +193,14 @@ class PlayerBoard {
       default:
         return 0;
     }
+  }
+
+  List<int> _findFullRows() {
+    final out = <int>[];
+    for (var r = 0; r < rows; r++) {
+      if (grid[r].every((c) => c != null)) out.add(r);
+    }
+    return out;
   }
 
   int _clearLines() {
@@ -277,4 +298,17 @@ class TickResult {
   final bool locked;
   final int attack;
   final int cleared;
+}
+
+/// One-shot clear explode payload for board overlay (tiers 1–4).
+class ClearBurst {
+  const ClearBurst({
+    required this.id,
+    required this.lines,
+    required this.rows,
+  });
+
+  final int id;
+  final int lines;
+  final List<int> rows;
 }

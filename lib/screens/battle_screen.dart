@@ -64,11 +64,7 @@ class _BattleScreenState extends State<BattleScreen> {
       _battle.p1Hard();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.keyJ) {
-      _battle.p1RotateCcw();
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.keyK) {
+    if (key == LogicalKeyboardKey.keyE) {
       _battle.p1RotateCw();
       return KeyEventResult.handled;
     }
@@ -93,11 +89,7 @@ class _BattleScreenState extends State<BattleScreen> {
       _battle.p2Hard();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
-      _battle.p2RotateCcw();
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.digit2 || key == LogicalKeyboardKey.numpad2) {
+    if (key == LogicalKeyboardKey.shiftRight) {
       _battle.p2RotateCw();
       return KeyEventResult.handled;
     }

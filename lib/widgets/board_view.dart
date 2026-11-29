@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../game/player_board.dart';
 import '../game/tetromino.dart';
+import 'clear_burst_overlay.dart';
 
 class BoardView extends StatelessWidget {
   const BoardView({
@@ -18,14 +19,26 @@ class BoardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Parent sizes the board (keeps 10×20). Fill to maximize play area.
+    final burst = board.clearBurst;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: const Color(0xFF0B1220),
         border: Border.all(color: accent.withValues(alpha: 0.8), width: 1.5),
       ),
-      child: CustomPaint(
-        painter: _BoardPainter(board: board, dimmed: dimmed),
-        child: const SizedBox.expand(),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(
+            painter: _BoardPainter(board: board, dimmed: dimmed),
+            child: const SizedBox.expand(),
+          ),
+          if (burst != null)
+            ClearBurstOverlay(
+              key: ValueKey(burst.id),
+              burst: burst,
+              accent: accent,
+            ),
+        ],
       ),
     );
   }
