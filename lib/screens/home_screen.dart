@@ -66,7 +66,7 @@ class HomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          '同屏对坐双人 · 或 WebRTC 联机 1v1 分享房间',
+                          '同屏双人（竖屏对坐 / 横屏并列）· 或 WebRTC 联机',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.72),
@@ -120,11 +120,20 @@ class HomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 28),
                         _Hint(
-                          title: '手机竖屏（对坐）',
+                          title: '竖屏（对坐）',
                           color: cs.primary,
                           lines: const [
                             '上半屏：玩家 1（整区旋转 180°）+ 顶端触控',
                             '下半屏：玩家 2 + 底端触控',
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        _Hint(
+                          title: '横屏（并列）',
+                          color: const Color(0xFF7BDFF2),
+                          lines: const [
+                            '左半屏：玩家 1 + 左侧触控',
+                            '右半屏：玩家 2 + 右侧触控',
                             '← → 旋 软降 硬降；点 HOLD 暂存；双手可同时按',
                           ],
                         ),

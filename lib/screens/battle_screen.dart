@@ -9,11 +9,14 @@ import '../widgets/touch_controls.dart';
 
 /// Same-device 2P battle.
 ///
-/// Portrait matches prototype: opposite ends of the phone.
+/// Portrait (对坐): opposite ends of the phone.
 /// - Top half: 玩家1, rotated 180°, touch pad on the outer (top) edge
 /// - Bottom half: 玩家2, upright, touch pad on the outer (bottom) edge
-/// - NEXT left / HOLD right; multi-touch via pointer Listener pads
-/// - Score strip + 2 item slots on outer edge (thumb zone)
+///
+/// Landscape (并列): two upright zones side by side.
+/// - Left: 玩家1, vertical pad on the outer (left) edge
+/// - Right: 玩家2, vertical pad on the outer (right) edge
+/// - NEXT / HOLD beside each board; multi-touch via pointer Listener pads
 class BattleScreen extends StatefulWidget {
   const BattleScreen({super.key});
 
@@ -140,7 +143,7 @@ class _BattleScreenState extends State<BattleScreen> {
           color: const Color(0xFF05070D),
           // Minimal inset — keep notch/home clear but maximize boards.
           child: SafeArea(
-            minimum: const EdgeInsets.symmetric(vertical: 2),
+            minimum: const EdgeInsets.all(2),
             child: ListenableBuilder(
               listenable: _battle,
               builder: (context, _) {
@@ -148,16 +151,16 @@ class _BattleScreenState extends State<BattleScreen> {
                   children: [
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        final portrait = constraints.maxHeight >=
-                            constraints.maxWidth * 0.95;
-                        if (portrait) {
-                          return _PortraitOppositeEnds(
+                        final landscape =
+                            constraints.maxWidth > constraints.maxHeight;
+                        if (landscape) {
+                          return _LandscapeSideBySide(
                             battle: _battle,
                             p1Accent: _p1Accent,
                             p2Accent: _p2Accent,
                           );
                         }
-                        return _LandscapeRow(
+                        return _PortraitOppositeEnds(
                           battle: _battle,
                           p1Accent: _p1Accent,
                           p2Accent: _p2Accent,
@@ -650,8 +653,9 @@ class _SideBox extends StatelessWidget {
   }
 }
 
-class _LandscapeRow extends StatelessWidget {
-  const _LandscapeRow({
+/// Landscape: P1 | status | P2, controls on the outer left/right edges.
+class _LandscapeSideBySide extends StatelessWidget {
+  const _LandscapeSideBySide({
     required this.battle,
     required this.p1Accent,
     required this.p2Accent,
@@ -663,44 +667,360 @@ class _LandscapeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Row(
       children: [
-        _CenterStatusBar(battle: battle),
         Expanded(
-          child: Row(
-            children: [
-              Expanded(
-                child: _PlayerEnd(
-                  board: battle.p1,
-                  accent: p1Accent,
-                  finished: battle.phase == BattlePhase.finished,
-                  onLeft: battle.p1Left,
-                  onRight: battle.p1Right,
-                  onSoft: battle.p1Soft,
-                  onHard: battle.p1Hard,
-                  onRotate: battle.p1RotateCw,
-                  onHold: battle.p1Hold,
-                  onUseItem: battle.p1UseItem,
-                ),
-              ),
-              Expanded(
-                child: _PlayerEnd(
-                  board: battle.p2,
-                  accent: p2Accent,
-                  finished: battle.phase == BattlePhase.finished,
-                  onLeft: battle.p2Left,
-                  onRight: battle.p2Right,
-                  onSoft: battle.p2Soft,
-                  onHard: battle.p2Hard,
-                  onRotate: battle.p2RotateCw,
-                  onHold: battle.p2Hold,
-                  onUseItem: battle.p2UseItem,
-                ),
-              ),
-            ],
+          child: _LandscapePlayerPane(
+            board: battle.p1,
+            accent: p1Accent,
+            controlsOnStart: true,
+            finished: battle.phase == BattlePhase.finished,
+            onLeft: battle.p1Left,
+            onRight: battle.p1Right,
+            onSoft: battle.p1Soft,
+            onHard: battle.p1Hard,
+            onRotate: battle.p1RotateCw,
+            onHold: battle.p1Hold,
+            onUseItem: battle.p1UseItem,
+          ),
+        ),
+        _LandscapeStatusRail(battle: battle),
+        Expanded(
+          child: _LandscapePlayerPane(
+            board: battle.p2,
+            accent: p2Accent,
+            controlsOnStart: false,
+            finished: battle.phase == BattlePhase.finished,
+            onLeft: battle.p2Left,
+            onRight: battle.p2Right,
+            onSoft: battle.p2Soft,
+            onHard: battle.p2Hard,
+            onRotate: battle.p2RotateCw,
+            onHold: battle.p2Hold,
+            onUseItem: battle.p2UseItem,
           ),
         ),
       ],
+    );
+  }
+}
+
+class _LandscapeStatusRail extends StatelessWidget {
+  const _LandscapeStatusRail({required this.battle});
+
+  final BattleController battle;
+
+  @override
+  Widget build(BuildContext context) {
+    final g1 = battle.p1.pendingGarbage;
+    final g2 = battle.p2.pendingGarbage;
+    return Container(
+      width: 36,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0C1220),
+        border: Border.symmetric(
+          vertical: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+      ),
+      child: Column(
+        children: [
+          Text(
+            battle.phase == BattlePhase.playing ? '对战' : '结束',
+            style: TextStyle(
+              fontSize: 9,
+              color: Colors.white.withValues(alpha: 0.7),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          _MiniIconBtn(
+            icon: Icons.close,
+            tooltip: '返回',
+            onTap: () => Navigator.of(context).maybePop(),
+          ),
+          _MiniTextBtn(label: '重开', onTap: battle.rematch),
+          const Spacer(),
+          _RailGarbage(count: g1, color: const Color(0xFF2EC4B6), label: '1'),
+          const SizedBox(height: 8),
+          _RailGarbage(count: g2, color: const Color(0xFFF4A261), label: '2'),
+          const Spacer(),
+          Text(
+            '${battle.p1.score}',
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF2EC4B6).withValues(alpha: 0.85),
+            ),
+          ),
+          Text(
+            ':',
+            style: TextStyle(
+              fontSize: 9,
+              color: Colors.white.withValues(alpha: 0.4),
+            ),
+          ),
+          Text(
+            '${battle.p2.score}',
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFFF4A261).withValues(alpha: 0.85),
+            ),
+          ),
+          const SizedBox(height: 4),
+        ],
+      ),
+    );
+  }
+}
+
+class _RailGarbage extends StatelessWidget {
+  const _RailGarbage({
+    required this.count,
+    required this.color,
+    required this.label,
+  });
+
+  final int count;
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = count.clamp(0, 4);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 8, color: color.withValues(alpha: 0.9)),
+        ),
+        const SizedBox(height: 2),
+        ...List.generate(4, (i) {
+          final on = i < shown;
+          return Container(
+            width: 10,
+            height: 5,
+            margin: const EdgeInsets.only(top: 1),
+            decoration: BoxDecoration(
+              color: on
+                  ? const Color(0xFFE63946)
+                  : Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(1),
+            ),
+          );
+        }),
+        Text(
+          '$count',
+          style: TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            color: count > 0 ? const Color(0xFFE63946) : Colors.white38,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LandscapePlayerPane extends StatelessWidget {
+  const _LandscapePlayerPane({
+    required this.board,
+    required this.accent,
+    required this.controlsOnStart,
+    required this.onLeft,
+    required this.onRight,
+    required this.onSoft,
+    required this.onHard,
+    required this.onRotate,
+    required this.onHold,
+    required this.onUseItem,
+    required this.finished,
+  });
+
+  final PlayerBoard board;
+  final Color accent;
+  final bool controlsOnStart;
+  final VoidCallback onLeft;
+  final VoidCallback onRight;
+  final VoidCallback onSoft;
+  final VoidCallback onHard;
+  final VoidCallback onRotate;
+  final VoidCallback onHold;
+  final void Function(int slot) onUseItem;
+  final bool finished;
+
+  static const double _sideW = 34;
+
+  @override
+  Widget build(BuildContext context) {
+    final controls = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+      child: Center(
+        child: TouchControls(
+          accent: accent,
+          compact: true,
+          axis: Axis.vertical,
+          rotateLocked: board.isRotateLocked,
+          onLeft: onLeft,
+          onRight: onRight,
+          onSoft: onSoft,
+          onHard: onHard,
+          onRotate: onRotate,
+        ),
+      ),
+    );
+
+    final playfield = Expanded(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(2, 2, 2, 2),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Row(
+                children: [
+                  Text(
+                    board.name,
+                    style: TextStyle(
+                      color: accent.withValues(alpha: 0.9),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 10,
+                    ),
+                  ),
+                  const Spacer(),
+                  ItemInventoryBar(
+                    board: board,
+                    accent: accent,
+                    onUse: onUseItem,
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SideBox(
+                    width: _sideW,
+                    title: 'N',
+                    accent: accent,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final t in board.nextQueue.take(2))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 1),
+                            child: MiniPiece(type: t, size: 20),
+                          ),
+                        const SizedBox(height: 4),
+                        BoardScoreLabel(score: board.score, accent: accent),
+                        if (board.hasDoubleActive)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              '×2',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: accent.withValues(alpha: 0.9),
+                              ),
+                            ),
+                          ),
+                        if (board.pierceArmed)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 1),
+                            child: Icon(
+                              Icons.north_east,
+                              size: 11,
+                              color: accent.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        if (board.shieldCharges > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 1),
+                            child: Text(
+                              '盾${board.shieldCharges}',
+                              style: TextStyle(
+                                fontSize: 8,
+                                color: Colors.white.withValues(alpha: 0.55),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final maxW = constraints.maxWidth;
+                        final maxH = constraints.maxHeight;
+                        final byHeight =
+                            maxH * PlayerBoard.cols / PlayerBoard.rows;
+                        final boardW = maxW < byHeight ? maxW : byHeight;
+                        return Center(
+                          child: SizedBox(
+                            width: boardW,
+                            height:
+                                boardW * PlayerBoard.rows / PlayerBoard.cols,
+                            child: Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: BoardView(
+                                    board: board,
+                                    accent: accent,
+                                    dimmed: finished && board.toppedOut,
+                                  ),
+                                ),
+                                if (board.itemFeedback != null &&
+                                    board.itemFeedback!.overflowScore > 0)
+                                  Positioned(
+                                    right: 4,
+                                    top: 4,
+                                    child: Text(
+                                      '+${board.itemFeedback!.overflowScore}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: accent,
+                                        shadows: const [
+                                          Shadow(
+                                            color: Colors.black87,
+                                            blurRadius: 3,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  _SideBox(
+                    width: _sideW,
+                    title: 'H',
+                    accent: accent,
+                    onTap: onHold,
+                    child: MiniPiece(type: board.hold, size: 24),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return Row(
+      children: controlsOnStart
+          ? [controls, playfield]
+          : [playfield, controls],
     );
   }
 }
