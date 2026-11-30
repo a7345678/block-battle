@@ -26,4 +26,11 @@ class SevenBag {
     _ensure(count);
     return _queue.take(count).toList();
   }
+
+  /// Replace the front of the queue (used when applying online snapshots).
+  void seedFront(List<PieceType> pieces) {
+    _queue
+      ..clear()
+      ..addAll(pieces);
+  }
 }

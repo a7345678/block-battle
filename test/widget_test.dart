@@ -5,10 +5,11 @@ import 'package:tetris_battle/game/player_board.dart';
 import 'package:tetris_battle/game/tetromino.dart';
 
 void main() {
-  testWidgets('首页显示应用名与开始对战', (tester) async {
+  testWidgets('首页显示应用名与同屏/联机入口', (tester) async {
     await tester.pumpWidget(const TetrisBattleApp());
     expect(find.text('方块对战'), findsOneWidget);
-    expect(find.text('开始对战'), findsOneWidget);
+    expect(find.text('同屏对战'), findsOneWidget);
+    expect(find.text('联机对战'), findsOneWidget);
     expect(find.text('练单词'), findsOneWidget);
   });
 

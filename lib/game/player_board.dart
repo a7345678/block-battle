@@ -439,6 +439,102 @@ class PlayerBoard {
     return true;
   }
 
+  /// Hydrate board from a network snapshot (guest render path).
+  void applyNetFields({
+    required PieceType? hold,
+    required bool holdUsed,
+    required List<PieceType> next,
+    required int score,
+    required int linesCleared,
+    required int attackSent,
+    required int pendingGarbage,
+    required bool toppedOut,
+    required int shieldCharges,
+    required bool pierceArmed,
+    required List<ItemType?> inventory,
+    required int? doubleMs,
+    required int? blindMs,
+    required int? lockMs,
+    required Map<String, dynamic>? active,
+    required Map<String, dynamic>? burst,
+  }) {
+    this.hold = hold;
+    this.holdUsed = holdUsed;
+    _bag.seedFront(next);
+    this.score = score;
+    this.linesCleared = linesCleared;
+    this.attackSent = attackSent;
+    this.pendingGarbage = pendingGarbage;
+    this.toppedOut = toppedOut;
+    this.shieldCharges = shieldCharges;
+    this.pierceArmed = pierceArmed;
+
+    for (var i = 0; i < this.inventory.slots.length; i++) {
+      this.inventory.slots[i] =
+          i < inventory.length ? inventory[i] : null;
+    }
+
+    final now = DateTime.now();
+    doubleUntil =
+        doubleMs != null && doubleMs > 0 ? now.add(Duration(milliseconds: doubleMs)) : null;
+    blindUntil =
+        blindMs != null && blindMs > 0 ? now.add(Duration(milliseconds: blindMs)) : null;
+    lockRotateUntil =
+        lockMs != null && lockMs > 0 ? now.add(Duration(milliseconds: lockMs)) : null;
+
+    if (active == null) {
+      this.active = null;
+    } else {
+      final typeName = active['t']?.toString() ?? 'I';
+      final type = switch (typeName.toUpperCase()) {
+        'I' => PieceType.i,
+        'O' => PieceType.o,
+        'T' => PieceType.t,
+        'S' => PieceType.s,
+        'Z' => PieceType.z,
+        'J' => PieceType.j,
+        'L' => PieceType.l,
+        _ => PieceType.i,
+      };
+      this.active = Tetromino(type, active['rot'] as int? ?? 0);
+      activeRow = active['r'] as int? ?? 0;
+      activeCol = active['c'] as int? ?? 0;
+    }
+
+    if (burst == null) {
+      clearBurst = null;
+    } else {
+      final cells = <ClearedCell>[];
+      for (final raw in (burst['cells'] as List? ?? const [])) {
+        if (raw is! Map) continue;
+        final t = switch ((raw['t']?.toString() ?? 'I').toUpperCase()) {
+          'I' => PieceType.i,
+          'O' => PieceType.o,
+          'T' => PieceType.t,
+          'S' => PieceType.s,
+          'Z' => PieceType.z,
+          'J' => PieceType.j,
+          'L' => PieceType.l,
+          _ => PieceType.i,
+        };
+        cells.add(ClearedCell(
+          row: raw['r'] as int? ?? 0,
+          col: raw['c'] as int? ?? 0,
+          type: t,
+          garbage: raw['g'] as bool? ?? false,
+        ));
+      }
+      clearBurst = ClearBurst(
+        id: burst['id'] as int? ?? 0,
+        lines: burst['lines'] as int? ?? 1,
+        rows: [
+          for (final r in (burst['rows'] as List? ?? const [])) r as int,
+        ],
+        cells: cells,
+      );
+    }
+  }
+
   /// Soft-drop or lock. [TickResult.locked] is true only when the piece locked.
   TickResult tickGravity() {
     if (active == null || toppedOut) {

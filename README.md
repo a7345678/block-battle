@@ -1,61 +1,67 @@
 # 方块对战（俄罗斯方块对战）
 
-Flutter iOS-ready **单机同屏双人对战**：经典俄罗斯方块 + 消行攻击，无联网对战。面向手机竖屏对坐 + 真·多指触控；桌面 / Web 仍可用键盘。
+Flutter iOS-ready **同屏双人 + WebRTC 联机 1v1**：经典俄罗斯方块 + 消行攻击与道具。面向手机竖屏对坐 + 真·多指触控；桌面 / Web 可用键盘；联机可分享短房间链接。
 
 | | |
 | --- | --- |
 | **Display name** | 方块对战 |
 | **Bundle ID** | `com.a7345678.tetrisbattle` |
 | **iOS** | 16.0+ |
-| **模式** | 同设备双人（触控优先；键盘可选） |
-| **本地路径** | `/agent/repos/tetris-battle`（独立工程，非 Workplace EQ 改名） |
+| **模式** | 同设备双人 · **联机 1v1（WebRTC DataChannel）** |
+| **本地路径** | `/agent/repos/tetris-battle` |
 
-产品脚手架（隐私 / App Store 取向）参考同作者仓库 [AI-Workplace-Training](https://github.com/a7345678/AI-Workplace-Training)；`PrivacyInfo.xcprivacy` 等上架取向亦参考 [ruancanghui-hub/lessdo](https://github.com/ruancanghui-hub/lessdo)，未复制其产品功能。
+设计说明：[`docs/webrtc-online-design.md`](https://github.com/a7345678/tetris-battle)（仓库外 Project 文档）/ 本 PR 同步实现。
 
-## 布局（竖屏 · 对坐）
-
-对齐原型 `media/tetris-battle/tetris-mobile-2p-prototype.jpg`：
+## 布局（竖屏 · 对坐 · 同屏）
 
 - **上半屏**：玩家 1，整区旋转 180°，触控条在手机顶端外侧  
 - **下半屏**：玩家 2，正向，触控条在手机底端外侧  
-- 棋盘两侧：NEXT / HOLD（点 HOLD 暂存）  
-- 中间状态条：对战中 + 双方待收垃圾行  
-- 触控用 `Listener` pointer-down，**双手可同时按下**（非轮流独占）
+- 触控用 `Listener` pointer-down，**双手可同时按下**
 
-横屏 / 宽屏：左右并排 + 各自触控条；键盘仍可用。
+联机 UI：本机大棋盘 + 对手小预览；非对坐同屏。
 
 ## 已实现
 
 1. **双棋盘同屏对战** + 竖屏对坐 / 横屏并排  
-2. **真·多指触控**：两侧触控板可同时操作（非轮流独占）  
+2. **真·多指触控**  
 3. **经典规则**：7-bag、暂存、下一个、幽灵落点、软/硬降、短 lock delay  
-4. **消行攻击**：双消 1 / 三消 2 / 四消 4；垃圾与攻击互相抵消后打给对方  
-5. **分数**：1/2/3/4 消 → 100/300/500/800；垃圾成功落到对方盘面每行 +50（护盾挡住不计）  
-6. **道具（7）**：消行掉落；每人 2 格点按使用（垃圾锤 / 穿透箭 / 加倍弹 / 护盾 / 清扫 / 致盲 / 锁键）  
-7. **胜负**：一方顶格终局，比总分 → 垃圾行数 → 平局  
-8. **消行炸裂**：方块碎裂飞散，1–4 档强度递增 + 独立 SFX  
-9. **隐私姿态**：不追踪；隐私 URL 占位 + 设置页入口
+4. **消行攻击** + **分数** + **道具（7）** + **消行炸裂**  
+5. **联机 1v1**：短房间号 / 分享链接 · PeerJS 信令 · WebRTC DataChannel · 主机权威同步 · 房间号重连  
+6. **隐私姿态**：不追踪；隐私 URL 占位 + 设置页入口
 
-## 触控（每侧）
+## 联机对战（WebRTC）
 
-| 按钮 | 作用 |
+1. 首页 → **联机对战** → **创建房间**（得到 `tbXXXXXX`）或 **加入房间**  
+2. **分享链接**（`share_plus`）形如 `https://<web-host>/?room=tbXXXXXX#/r/tbXXXXXX` — 打开即进加入页  
+3. 对手加入后自动开局：房主 = 玩家1（权威），加入方 = 玩家2（只发操作）  
+4. 断线后可用**同一房间号**重连（房主保持页面）
+
+### 信令 / ICE
+
+| | |
 | --- | --- |
-| ← / → | 左右 |
-| ↓ | 软降 |
-| ↑ | 硬降 |
-| 两侧「旋」 | 逆时针 / 顺时针 |
-| 存 | 暂存 Hold |
+| **默认信令** | PeerJS 云 `0.peerjs.com`（演示免密钥） |
+| **STUN** | `stun:stun.l.google.com:19302` + Bethesda |
+| **TURN** | PeerJS 云 demo TURN；硬 NAT 建议自备 |
 
-## 键盘（可选）
+可选覆盖（`--dart-define=KEY=value` 或 `web/online_config.js` → `window.TETRIS_ONLINE_CONFIG`）：
 
-| | 玩家 1 | 玩家 2 |
-| --- | --- | --- |
-| 左右 | `A` / `D` | `←` / `→` |
-| 软降 | `S` | `↓` |
-| 硬降 | `W` | `↑` |
-| 旋转 | `E` | Right Shift |
-| 暂存 | `L` | `3` |
-| 道具格 1/2 | `1` / `2` | `8` / `9` |
+- `PEERJS_HOST` / `PEERJS_PORT` / `PEERJS_PATH` / `PEERJS_KEY` / `PEERJS_SECURE` — 自建 PeerServer  
+- `STUN_URL`  
+- `TURN_URL` / `TURN_USERNAME` / `TURN_CREDENTIAL` — 生产 TURN（**勿提交密钥**）
+
+Cursor Apps 发布时可将 `TURN_*` 绑为 app secrets，并在构建机写入 `online_config.js` 或 dart-define；本机未配置时仍走 PeerJS 默认 ICE。
+
+自建信令示例：
+
+```bash
+npx peer --port 9000 --key peerjs --path /
+# 然后 PEERJS_HOST / PORT / PATH / SECURE 指向该服务
+```
+
+## 触控 / 键盘
+
+同屏：见原双人键位。联机：本机使用 P1 键位（`A D S W E L` / `1` `2`）或触控条。
 
 ## Run
 
@@ -73,30 +79,17 @@ flutter run -d web-server --web-hostname=0.0.0.0 --web-port=8080
 ```bash
 flutter analyze
 flutter test
-flutter build ios --release --no-codesign   # 需 macOS + Xcode
+flutter build web --release
+rm -rf app-web && mkdir app-web && cp -a build/web/. app-web/
 ```
 
 ## App Store 下一步
 
 1. Apple Developer App ID = `com.a7345678.tetrisbattle`  
-2. 托管真实隐私政策，替换 `lib/app.dart` 中 URL  
-3. 核对 `ios/Runner/PrivacyInfo.xcprivacy`  
-4. 替换 App Icon；审核说明：同设备双人触控对战、无追踪、无账号、无联网多人
+2. 托管真实隐私政策  
+3. 审核说明：同设备双人 + 可选 WebRTC 联机；无追踪账号
 
 ## 隐私
 
-- `NSPrivacyTracking` = false；无追踪域名；无收集数据类型  
-- `UserDefaults` API（`CA92.1`）  
-- 设置页「隐私政策 URL 占位」
-
-## 模板来源
-
-iOS 16 / `PrivacyInfo.xcprivacy` / 隐私 URL 占位参考 Workplace EQ 与 [ruancanghui-hub/lessdo](https://github.com/ruancanghui-hub/lessdo)。
-
-## Cursor Apps publish（可选）
-
-```bash
-flutter build web --release
-rm -rf app-web && mkdir app-web && cp -a build/web/. app-web/
-git add app-web && git commit && git push
-```
+- `NSPrivacyTracking` = false  
+- 联机仅交换房间信令 SDP/ICE 与对战 JSON，无账号
