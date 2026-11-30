@@ -116,7 +116,8 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
 
   String _shareLink(String code) {
     final base = Uri.base;
-    final origin = base.origin.isEmpty ? 'https://example.com' : base.origin;
+    // Web/share builds always have an origin; offline/desktop fallback is local.
+    final origin = base.origin.isEmpty ? 'http://127.0.0.1' : base.origin;
     final path = base.path.endsWith('/') ? base.path : '${base.path}/';
     // Web build deep link: ?room=code (also hash for older hosts).
     return Uri.parse('$origin$path').replace(

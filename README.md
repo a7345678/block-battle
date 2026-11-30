@@ -27,7 +27,7 @@ Flutter iOS-ready **同屏双人 + WebRTC 联机 1v1**：经典俄罗斯方块 +
 3. **经典规则**：7-bag、暂存、下一个、幽灵落点、软/硬降、短 lock delay  
 4. **消行攻击** + **分数** + **道具（7）** + **消行炸裂**  
 5. **联机 1v1**：短房间号 / 分享链接 · PeerJS 信令 · WebRTC DataChannel · 主机权威同步 · 房间号重连  
-6. **隐私姿态**：不追踪；隐私 URL 占位 + 设置页入口
+6. **隐私姿态**：不追踪；设置页 + `privacy.html` 披露联机 PeerJS / STUN·TURN
 
 ## 联机对战（WebRTC）
 
@@ -40,24 +40,11 @@ Flutter iOS-ready **同屏双人 + WebRTC 联机 1v1**：经典俄罗斯方块 +
 
 | | |
 | --- | --- |
-| **默认信令** | PeerJS 云 `0.peerjs.com`（演示免密钥） |
+| **信令** | PeerJS 云 `0.peerjs.com`（代码内固定，无需密钥） |
 | **STUN** | `stun:stun.l.google.com:19302` + Bethesda |
-| **TURN** | PeerJS 云 demo TURN；硬 NAT 建议自备 |
+| **TURN** | PeerJS 云 demo TURN |
 
-可选覆盖（`--dart-define=KEY=value` 或 `web/online_config.js` → `window.TETRIS_ONLINE_CONFIG`）：
-
-- `PEERJS_HOST` / `PEERJS_PORT` / `PEERJS_PATH` / `PEERJS_KEY` / `PEERJS_SECURE` — 自建 PeerServer  
-- `STUN_URL`  
-- `TURN_URL` / `TURN_USERNAME` / `TURN_CREDENTIAL` — 生产 TURN（**勿提交密钥**）
-
-Cursor Apps 发布时可将 `TURN_*` 绑为 app secrets，并在构建机写入 `online_config.js` 或 dart-define；本机未配置时仍走 PeerJS 默认 ICE。
-
-自建信令示例：
-
-```bash
-npx peer --port 9000 --key peerjs --path /
-# 然后 PEERJS_HOST / PORT / PATH / SECURE 指向该服务
-```
+当前不读环境变量 / app secrets；若以后要自建 PeerServer 或专用 TURN，再在 `lib/online/online_config.dart` 加配置即可。
 
 ## 触控 / 键盘
 
@@ -86,10 +73,10 @@ rm -rf app-web && mkdir app-web && cp -a build/web/. app-web/
 ## App Store 下一步
 
 1. Apple Developer App ID = `com.a7345678.tetrisbattle`  
-2. 托管真实隐私政策  
-3. 审核说明：同设备双人 + 可选 WebRTC 联机；无追踪账号
+2. 如需独立域名隐私政策，可替换 `web/privacy.html` 并保持应用内披露一致  
+3. 审核说明：同设备双人 + 可选 WebRTC 联机；无追踪、无账号
 
 ## 隐私
 
 - `NSPrivacyTracking` = false  
-- 联机仅交换房间信令 SDP/ICE 与对战 JSON，无账号
+- 设置 → 隐私说明 / 同目录 `privacy.html`：不收集个人数据；联机时经 PeerJS 信令与 STUN/TURN 建连，对战数据 P2P，无账号

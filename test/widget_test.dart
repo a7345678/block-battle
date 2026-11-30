@@ -13,6 +13,10 @@ void main() {
     expect(find.text('练单词'), findsOneWidget);
   });
 
+  test('隐私链接不再使用 example.com 占位', () {
+    expect(TetrisBattleApp.privacyPolicyUrl.contains('example.com'), isFalse);
+  });
+
   test('7-bag 每袋含全部七种', () {
     final bag = SevenBag();
     final first = <PieceType>{};
