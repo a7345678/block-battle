@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../app.dart';
 import '../audio/game_sfx.dart';
-import '../audio/word_tts.dart';
 import 'battle_screen.dart';
 import 'settings_screen.dart';
-import 'word_practice_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -96,28 +94,6 @@ class HomeScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(220, 48),
-                          ),
-                          onPressed: () async {
-                            await WordTts.unlock();
-                            if (!context.mounted) return;
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const WordPracticeScreen(),
-                              ),
-                            );
-                          },
-                          child: const Text(
-                            '练单词',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),

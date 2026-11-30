@@ -9,7 +9,7 @@ void main() {
     await tester.pumpWidget(const TetrisBattleApp());
     expect(find.text('方块对战'), findsOneWidget);
     expect(find.text('开始对战'), findsOneWidget);
-    expect(find.text('练单词'), findsOneWidget);
+    expect(find.text('练单词'), findsNothing);
   });
 
   test('7-bag 每袋含全部七种', () {
