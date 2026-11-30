@@ -1,0 +1,24 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "方块对战 (Chrome 热重载)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "args": ["--web-port=8080"]
+    },
+    {
+      "name": "方块对战 (web-server)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "web-server",
+      "args": [
+        "--web-hostname=0.0.0.0",
+        "--web-port=8080"
+      ]
+    }
+  ]
+}

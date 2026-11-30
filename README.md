@@ -50,24 +50,30 @@ Flutter iOS-ready **同屏双人 + WebRTC 联机 1v1**：经典俄罗斯方块 +
 
 同屏：见原双人键位。联机：本机使用 P1 键位（`A D S W E L` / `1` `2`）或触控条。
 
-## Run
+## Run（日常调试用热重载，不要反复 publish）
 
 ```bash
 flutter pub get
-flutter run
+flutter run                 # 本机设备 / 模拟器
 ```
 
-Web：
+Web 实时调试（改代码保存即可热重载；终端里 `r` 热重载、`R` 热重启、`q` 退出）：
 
 ```bash
+flutter run -d chrome --web-port=8080
+# 或无无头/局域网访问：
 flutter run -d web-server --web-hostname=0.0.0.0 --web-port=8080
 ```
+
+Cursor / VS Code：用运行配置 **「方块对战 (Chrome 热重载)」**（`.vscode/launch.json`）即可断点调试。
+
+仅在发版时再打静态包并发布：
 
 ```bash
 flutter analyze
 flutter test
-flutter build web --release
-rm -rf app-web && mkdir app-web && cp -a build/web/. app-web/
+flutter build web --release --base-href / --output app-web
+# 然后 publish-app / 合 PR
 ```
 
 ## App Store 下一步
