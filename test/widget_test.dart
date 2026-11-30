@@ -10,7 +10,7 @@ void main() {
     expect(find.text('方块对战'), findsOneWidget);
     expect(find.text('同屏对战'), findsOneWidget);
     expect(find.text('联机对战'), findsOneWidget);
-    expect(find.text('练单词'), findsOneWidget);
+    expect(find.text('练单词'), findsNothing);
   });
 
   test('隐私链接不再使用 example.com 占位', () {
