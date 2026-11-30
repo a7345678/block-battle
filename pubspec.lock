@@ -395,10 +395,9 @@ packages:
   peerdart:
     dependency: "direct main"
     description:
-      name: peerdart
-      sha256: "1d0db041d42194f42e57d8889d029fb8d107610bf1062b39f43f4651de547e3c"
-      url: "https://pub.dev"
-    source: hosted
+      path: "packages/peerdart"
+      relative: true
+    source: path
     version: "0.5.6"
   platform:
     dependency: transitive

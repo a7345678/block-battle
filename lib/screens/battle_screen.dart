@@ -172,7 +172,8 @@ class _BattleScreenState extends State<BattleScreen> {
                       Positioned(
                         left: 12,
                         right: 12,
-                        bottom: 8,
+                        // Keep clear of landscape outer pads / portrait bottom pad.
+                        top: 10,
                         child: _ItemTipBanner(
                           onDismiss: _battle.dismissItemTip,
                         ),

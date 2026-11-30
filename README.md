@@ -42,7 +42,7 @@ Flutter iOS-ready **同屏双人 + WebRTC 联机 1v1**：经典俄罗斯方块 +
 | --- | --- |
 | **信令** | PeerJS 云 `0.peerjs.com`（代码内固定，无需密钥） |
 | **STUN** | `stun:stun.l.google.com:19302` + Bethesda |
-| **TURN** | PeerJS 云 demo TURN |
+| **TURN** | 默认不带（避免内置演示凭据）；硬 NAT 时再自配 |
 
 当前不读环境变量 / app secrets；若以后要自建 PeerServer 或专用 TURN，再在 `lib/online/online_config.dart` 加配置即可。
 
