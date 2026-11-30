@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../audio/game_sfx.dart';
 import 'battle_screen.dart';
-import 'online_lobby_screen.dart';
+import 'online_entry.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -106,7 +106,7 @@ class HomeScreen extends StatelessWidget {
                           onPressed: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (_) => const OnlineLobbyScreen(),
+                                builder: (_) => const DeferredOnlineLobby(),
                               ),
                             );
                           },

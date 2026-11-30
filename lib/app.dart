@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'online/deep_link.dart';
 import 'screens/home_screen.dart';
-import 'screens/online_lobby_screen.dart';
+import 'screens/online_entry.dart';
 
 class TetrisBattleApp extends StatelessWidget {
   const TetrisBattleApp({super.key, this.initialRoomCode});
@@ -38,27 +38,30 @@ class TetrisBattleApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final room = initialRoomCode ?? roomCodeFromUri(Uri.base);
+    final baseText = ThemeData(brightness: Brightness.dark).textTheme;
     return MaterialApp(
       title: displayName,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
         useMaterial3: true,
+        fontFamily: 'AppSans',
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF2EC4B6),
           brightness: Brightness.dark,
           surface: const Color(0xFF0F172A),
         ),
         scaffoldBackgroundColor: const Color(0xFF0A0F1C),
-        textTheme: const TextTheme(
-          headlineLarge: TextStyle(
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.2,
-          ),
-        ),
+        textTheme: baseText.apply(fontFamily: 'AppSans').copyWith(
+              headlineLarge: baseText.headlineLarge?.copyWith(
+                fontFamily: 'AppSans',
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+              ),
+            ),
       ),
       home: room != null
-          ? OnlineLobbyScreen(initialRoomCode: room)
+          ? DeferredOnlineLobby(initialRoomCode: room)
           : const HomeScreen(),
     );
   }

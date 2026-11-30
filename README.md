@@ -72,9 +72,11 @@ Cursor / VS Code：用运行配置 **「方块对战 (Chrome 热重载)」**（`
 ```bash
 flutter analyze
 flutter test
-flutter build web --release --base-href / --output app-web
+./tool/build_web.sh
 # 然后 publish-app / 合 PR
 ```
+
+首屏性能要点：本地子集字体 `AppSans`（避免 CanvasKit 回退到 `fonts.gstatic.com`）、联机模块 deferred 拆包、`--pwa-strategy=none`。
 
 ## App Store 下一步
 
