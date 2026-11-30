@@ -1,6 +1,8 @@
-/// Fixed PeerJS cloud + public STUN / PeerJS demo TURN for online play.
+/// Fixed PeerJS cloud + public STUN for online play.
 ///
-/// No env / dart-define / app-secrets wiring for now; add that later if needed.
+/// Demo TURN credentials are intentionally omitted from the shipped bundle
+/// (they are public but trip security scanners). Most NATs work with STUN;
+/// add a private TURN later via config if hard-NAT peers need a relay.
 class OnlineConfig {
   const OnlineConfig({
     required this.peerHost,
@@ -30,14 +32,6 @@ class OnlineConfig {
               'stun:stun.l.google.com:19302',
               'stun:stun.bethesda.net:3478',
             ],
-          },
-          {
-            'urls': [
-              'turn:eu-0.turn.peerjs.com:3478',
-              'turn:us-0.turn.peerjs.com:3478',
-            ],
-            'username': 'peerjs',
-            'credential': 'peerjsp',
           },
         ],
       );

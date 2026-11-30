@@ -37,15 +37,15 @@ class PrivacyScreen extends StatelessWidget {
           ),
           const _Section(
             title: '本地功能',
-            body: '同屏双人对战、音效、单词练习（系统 TTS）均在本机完成。',
+            body: '同屏双人对战与音效均在本机完成。',
           ),
           const _Section(
             title: '联机对战（可选）',
             body:
                 '使用「联机对战」时，应用通过 WebRTC DataChannel 在两台设备间直接同步棋盘与操作。'
                 '信令默认走 PeerJS 云（0.peerjs.com），仅交换建连所需 SDP / ICE；'
-                'NAT 穿透使用公共 STUN 与 PeerJS 演示 TURN（可自配）。'
-                '房间号与对战数据在对端之间传输，我方不托管。'
+                'NAT 穿透默认使用公共 STUN；若双方处于严格对称 NAT，可能连不上，届时可自建 TURN。'
+                '房间靠短房间号加入（无额外配对密码）；对战数据 P2P，我方不托管。'
                 '不进入联机则不会发起上述连接。',
           ),
           const SizedBox(height: 12),
