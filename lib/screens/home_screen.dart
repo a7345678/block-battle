@@ -4,6 +4,7 @@ import '../app.dart';
 import '../audio/game_sfx.dart';
 import '../audio/word_tts.dart';
 import 'battle_screen.dart';
+import 'online_lobby_screen.dart';
 import 'settings_screen.dart';
 import 'word_practice_screen.dart';
 
@@ -67,7 +68,7 @@ class HomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          '竖屏对坐 · 上端玩家1（180°）· 下端玩家2 · 双手同时触控',
+                          '同屏对坐双人 · 或 WebRTC 联机 1v1 分享房间',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.72),
@@ -92,9 +93,29 @@ class HomeScreen extends StatelessWidget {
                             );
                           },
                           child: const Text(
-                            '开始对战',
+                            '同屏对战',
                             style: TextStyle(
                               fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(220, 48),
+                          ),
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const OnlineLobbyScreen(),
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            '联机对战',
+                            style: TextStyle(
+                              fontSize: 16,
                               fontWeight: FontWeight.w700,
                             ),
                           ),

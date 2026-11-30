@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 
+import 'online/deep_link.dart';
 import 'screens/home_screen.dart';
+import 'screens/online_lobby_screen.dart';
 
 class TetrisBattleApp extends StatelessWidget {
-  const TetrisBattleApp({super.key});
+  const TetrisBattleApp({super.key, this.initialRoomCode});
 
   static const String displayName = '方块对战';
   static const String bundleId = 'com.a7345678.tetrisbattle';
   static const String privacyPolicyUrl =
       'https://example.com/tetrisbattle/privacy';
 
+  /// From `?room=` / `#/r/` when the web share link is opened.
+  final String? initialRoomCode;
+
   @override
   Widget build(BuildContext context) {
+    final room = initialRoomCode ?? roomCodeFromUri(Uri.base);
     return MaterialApp(
       title: displayName,
       debugShowCheckedModeBanner: false,
@@ -31,7 +37,9 @@ class TetrisBattleApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const HomeScreen(),
+      home: room != null
+          ? OnlineLobbyScreen(initialRoomCode: room)
+          : const HomeScreen(),
     );
   }
 }
