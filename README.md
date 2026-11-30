@@ -27,7 +27,7 @@ Flutter iOS-ready **同屏双人 + WebRTC 联机 1v1**：经典俄罗斯方块 +
 3. **经典规则**：7-bag、暂存、下一个、幽灵落点、软/硬降、短 lock delay  
 4. **消行攻击** + **分数** + **道具（7）** + **消行炸裂**  
 5. **联机 1v1**：短房间号 / 分享链接 · PeerJS 信令 · WebRTC DataChannel · 主机权威同步 · 房间号重连  
-6. **隐私姿态**：不追踪；隐私 URL 占位 + 设置页入口
+6. **隐私姿态**：不追踪；设置页 + `privacy.html` 披露联机 PeerJS / STUN·TURN
 
 ## 联机对战（WebRTC）
 
@@ -86,10 +86,10 @@ rm -rf app-web && mkdir app-web && cp -a build/web/. app-web/
 ## App Store 下一步
 
 1. Apple Developer App ID = `com.a7345678.tetrisbattle`  
-2. 托管真实隐私政策  
-3. 审核说明：同设备双人 + 可选 WebRTC 联机；无追踪账号
+2. 如需独立域名隐私政策，可替换 `web/privacy.html` 并保持应用内披露一致  
+3. 审核说明：同设备双人 + 可选 WebRTC 联机；无追踪、无账号
 
 ## 隐私
 
 - `NSPrivacyTracking` = false  
-- 联机仅交换房间信令 SDP/ICE 与对战 JSON，无账号
+- 设置 → 隐私说明 / 同目录 `privacy.html`：不收集个人数据；联机时经 PeerJS 信令与 STUN/TURN 建连，对战数据 P2P，无账号

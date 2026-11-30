@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>方块对战 · 隐私说明</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0f1c;
+      --fg: #e8eef7;
+      --muted: #9aa8bc;
+      --accent: #2ec4b6;
+    }
+    body {
+      margin: 0;
+      font-family: "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+      background: linear-gradient(160deg, #0a0f1c, #12263a 55%, #0d1b2a);
+      color: var(--fg);
+      line-height: 1.55;
+    }
+    main {
+      max-width: 40rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 3rem;
+    }
+    h1 { color: var(--accent); font-size: 1.6rem; margin-bottom: 0.4rem; }
+    h2 { font-size: 1.05rem; margin-top: 1.6rem; }
+    p, li { color: var(--muted); }
+    a { color: var(--accent); }
+    code { color: #cde; font-size: 0.92em; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>隐私说明</h1>
+    <p>应用名称：方块对战（Bundle ID <code>com.a7345678.tetrisbattle</code>）</p>
+
+    <h2>我们不做什么</h2>
+    <ul>
+      <li>不创建账号，不收集姓名、邮箱、手机号等个人身份信息</li>
+      <li>不做广告追踪，不使用分析 SDK 上报行为</li>
+      <li>不同设备、不同会话之间不在我方服务器存储对战战绩</li>
+    </ul>
+
+    <h2>本地功能</h2>
+    <p>同屏双人对战、音效、单词练习（系统 TTS）均在本机完成。</p>
+
+    <h2>联机对战（可选）</h2>
+    <p>当你使用「联机对战」时，本应用会通过 <strong>WebRTC DataChannel</strong> 在两台设备之间直接同步棋盘与操作。</p>
+    <ul>
+      <li><strong>信令</strong>：默认连接 PeerJS 云服务 <code>0.peerjs.com</code>（仅交换建立连接所需的会话描述 / ICE 候选；可自建 PeerServer 覆盖）</li>
+      <li><strong>NAT 穿透</strong>：使用公共 STUN（如 Google STUN）以及 PeerJS 提供的演示 TURN；若你自行配置 TURN，流量会经过你指定的中继</li>
+      <li><strong>对战内容</strong>：房间号、棋盘快照与按键指令在对端之间传输；我方不托管这些内容</li>
+    </ul>
+    <p>若你不使用联机功能，则不会发起上述网络连接（除你主动打开的本页或应用资源外）。</p>
+
+    <h2>联系</h2>
+    <p>上架或更换正式隐私政策域名时，请同步更新本页与应用内设置入口。</p>
+  </main>
+</body>
+</html>

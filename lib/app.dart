@@ -9,8 +9,20 @@ class TetrisBattleApp extends StatelessWidget {
 
   static const String displayName = '方块对战';
   static const String bundleId = 'com.a7345678.tetrisbattle';
-  static const String privacyPolicyUrl =
-      'https://example.com/tetrisbattle/privacy';
+
+  /// Same-origin privacy page when running as web; otherwise in-app path label.
+  static String get privacyPolicyUrl {
+    final base = Uri.base;
+    if (base.hasScheme &&
+        (base.scheme == 'http' || base.scheme == 'https') &&
+        base.host.isNotEmpty) {
+      final path = base.path.endsWith('/')
+          ? '${base.path}privacy.html'
+          : '${base.path}/privacy.html';
+      return base.replace(path: path, query: '', fragment: '').toString();
+    }
+    return 'app://privacy';
+  }
 
   /// From `?room=` / `#/r/` when the web share link is opened.
   final String? initialRoomCode;

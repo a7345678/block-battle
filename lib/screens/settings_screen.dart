@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../app.dart';
 import '../audio/game_sfx.dart';
 import '../audio/word_tts.dart';
+import 'privacy_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -70,7 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const ListTile(
             title: Text('模式'),
-            subtitle: Text('单机同屏双人对战（无联网对战）'),
+            subtitle: Text('同屏双人 · 可选 WebRTC 联机 1v1'),
           ),
           const ListTile(
             title: Text('iOS 最低版本'),
@@ -79,25 +80,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Divider(),
           ListTile(
             leading: const Icon(Icons.privacy_tip_outlined),
-            title: const Text('隐私政策 URL 占位'),
+            title: const Text('隐私说明'),
+            subtitle: const Text(
+              '不追踪；联机时经 PeerJS / STUN·TURN 建连。点此查看完整说明',
+            ),
+            isThreeLine: true,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const PrivacyScreen()),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.link_outlined),
+            title: const Text('隐私页链接'),
             subtitle: Text(TetrisBattleApp.privacyPolicyUrl),
             onTap: () async {
               await Clipboard.setData(
-                const ClipboardData(text: TetrisBattleApp.privacyPolicyUrl),
+                ClipboardData(text: TetrisBattleApp.privacyPolicyUrl),
               );
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('已复制隐私政策占位 URL')),
+                  const SnackBar(content: Text('已复制隐私页链接')),
                 );
               }
             },
-          ),
-          const ListTile(
-            title: Text('隐私说明'),
-            subtitle: Text(
-              '不收集个人数据、不追踪；仅本地同屏对战。上架前请替换真实隐私政策 URL，并核对 PrivacyInfo.xcprivacy。',
-            ),
-            isThreeLine: true,
           ),
           const ListTile(
             title: Text('版本'),
