@@ -24,3 +24,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sfx/
+  fonts:
+    - family: AppSans
+      fonts:
+        - asset: assets/fonts/AppSans.ttf
