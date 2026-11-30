@@ -40,24 +40,11 @@ Flutter iOS-ready **同屏双人 + WebRTC 联机 1v1**：经典俄罗斯方块 +
 
 | | |
 | --- | --- |
-| **默认信令** | PeerJS 云 `0.peerjs.com`（演示免密钥） |
+| **信令** | PeerJS 云 `0.peerjs.com`（代码内固定，无需密钥） |
 | **STUN** | `stun:stun.l.google.com:19302` + Bethesda |
-| **TURN** | PeerJS 云 demo TURN；硬 NAT 建议自备 |
+| **TURN** | PeerJS 云 demo TURN |
 
-可选覆盖（`--dart-define=KEY=value` 或 `web/online_config.js` → `window.TETRIS_ONLINE_CONFIG`）：
-
-- `PEERJS_HOST` / `PEERJS_PORT` / `PEERJS_PATH` / `PEERJS_KEY` / `PEERJS_SECURE` — 自建 PeerServer  
-- `STUN_URL`  
-- `TURN_URL` / `TURN_USERNAME` / `TURN_CREDENTIAL` — 生产 TURN（**勿提交密钥**）
-
-Cursor Apps 发布时可将 `TURN_*` 绑为 app secrets，并在构建机写入 `online_config.js` 或 dart-define；本机未配置时仍走 PeerJS 默认 ICE。
-
-自建信令示例：
-
-```bash
-npx peer --port 9000 --key peerjs --path /
-# 然后 PEERJS_HOST / PORT / PATH / SECURE 指向该服务
-```
+当前不读环境变量 / app secrets；若以后要自建 PeerServer 或专用 TURN，再在 `lib/online/online_config.dart` 加配置即可。
 
 ## 触控 / 键盘
 
