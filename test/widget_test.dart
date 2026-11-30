@@ -1,8 +1,10 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tetris_battle/app.dart';
 import 'package:tetris_battle/game/bag.dart';
 import 'package:tetris_battle/game/player_board.dart';
 import 'package:tetris_battle/game/tetromino.dart';
+import 'package:tetris_battle/screens/battle_screen.dart';
 
 void main() {
   testWidgets('首页显示应用名与同屏/联机入口', (tester) async {
@@ -11,6 +13,22 @@ void main() {
     expect(find.text('同屏对战'), findsOneWidget);
     expect(find.text('联机对战'), findsOneWidget);
     expect(find.text('练单词'), findsNothing);
+    expect(find.textContaining('横屏（并列）'), findsOneWidget);
+  });
+
+  testWidgets('横屏并列两个玩家区域', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1100, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      const MaterialApp(home: BattleScreen()),
+    );
+    await tester.pump();
+    expect(find.text('玩家 1'), findsOneWidget);
+    expect(find.text('玩家 2'), findsOneWidget);
+    final p1 = tester.getCenter(find.text('玩家 1'));
+    final p2 = tester.getCenter(find.text('玩家 2'));
+    expect(p1.dx < p2.dx, isTrue, reason: 'landscape should place P1 left of P2');
+    expect((p1.dy - p2.dy).abs() < 80, isTrue, reason: 'same horizontal band');
   });
 
   test('隐私链接不再使用 example.com 占位', () {
