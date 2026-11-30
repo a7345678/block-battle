@@ -16,10 +16,18 @@ class TetrisBattleApp extends StatelessWidget {
     if (base.hasScheme &&
         (base.scheme == 'http' || base.scheme == 'https') &&
         base.host.isNotEmpty) {
-      final path = base.path.endsWith('/')
-          ? '${base.path}privacy.html'
-          : '${base.path}/privacy.html';
-      return base.replace(path: path, query: '', fragment: '').toString();
+      final dir = base.path.endsWith('/')
+          ? base.path
+          : base.path.substring(0, base.path.lastIndexOf('/') + 1);
+      final privacyPath = dir.endsWith('/')
+          ? '${dir}privacy.html'
+          : '$dir/privacy.html';
+      return Uri(
+        scheme: base.scheme,
+        host: base.host,
+        port: base.hasPort ? base.port : null,
+        path: privacyPath,
+      ).toString();
     }
     return 'app://privacy';
   }
