@@ -1,0 +1,130 @@
+import { createPrivateKey, sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const api = 'https://api.appstoreconnect.apple.com';
+const metadata = JSON.parse(
+  readFileSync(new URL('../docs/app-store-metadata.json', import.meta.url), 'utf8'),
+);
+
+function encode(value) {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+export function createClient(keyId, privateKey, send = fetch) {
+  const key = createPrivateKey(privateKey);
+  const now = Math.floor(Date.now() / 1000);
+  const header = encode({ alg: 'ES256', kid: keyId, typ: 'JWT' });
+  const claims = encode({ sub: 'user', iat: now, exp: now + 300, aud: 'appstoreconnect-v1' });
+  const unsignedToken = `${header}.${claims}`;
+  const signature = sign('sha256', Buffer.from(unsignedToken), {
+    key,
+    dsaEncoding: 'ieee-p1363',
+  }).toString('base64url');
+
+  return async (method, path, data, { optional = false } = {}) => {
+    const response = await send(`${api}${path}`, {
+      method,
+      redirect: 'error',
+      headers: {
+        Authorization: `Bearer ${unsignedToken}.${signature}`,
+        'Content-Type': 'application/json',
+      },
+      body: data === undefined ? undefined : JSON.stringify({ data }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (response.status === 404 && optional) return null;
+    const body = await response.json();
+    if (!response.ok) {
+      const errors = body.errors?.map(({ code, title }) => `${code}: ${title}`);
+      throw new Error(`${method} ${path} returned ${response.status}. ${errors?.join(', ') ?? ''}`);
+    }
+    return body.data;
+  };
+}
+
+function exactlyOne(records, label) {
+  if (records.length !== 1) {
+    throw new Error(`Expected one ${label}. Apple returned ${records.length}.`);
+  }
+  return records[0];
+}
+
+async function saveFields(request, type, current, attributes, relationships, locale) {
+  let saved = current;
+  if (current) {
+    const changed = Object.fromEntries(
+      Object.entries(attributes).filter(([field, value]) => current.attributes[field] !== value),
+    );
+    if (Object.keys(changed).length > 0) {
+      const { id } = current;
+      saved = await request('PATCH', `/v1/${type}/${id}`, { id, type, attributes: changed });
+    }
+  } else {
+    if (locale) attributes = { ...attributes, locale };
+    saved = await request('POST', `/v1/${type}`, { type, attributes, relationships });
+  }
+
+  const unmatched = Object.keys(attributes).filter((field) => saved.attributes[field] !== attributes[field]);
+  if (unmatched.length > 0) {
+    throw new Error(`Apple did not confirm ${type} fields ${unmatched.join(', ')}.`);
+  }
+  console.log(`Verified ${type} in App Store Connect.`);
+}
+
+export async function syncMetadata(request) {
+  const { bundleId, platform, version, locale, appInfo, storeVersion, review } = metadata;
+  const appFilters = new URLSearchParams({ 'filter[bundleId]': bundleId });
+  const apps = await request('GET', `/v1/apps?${appFilters}`);
+  const app = exactlyOne(
+    apps.filter(({ attributes }) => attributes.bundleId === bundleId),
+    `app with Bundle ID ${bundleId}`,
+  );
+
+  const initialVersions = [version, version.replace(/\.0$/, '')];
+  const versionFilters = new URLSearchParams({
+    'filter[platform]': platform,
+    'filter[versionString]': initialVersions.join(','),
+  });
+  const versions = await request('GET', `/v1/apps/${app.id}/appStoreVersions?${versionFilters}`);
+  const versionDraft = exactlyOne(versions.filter(({ attributes }) => (
+    attributes.platform === platform &&
+    initialVersions.includes(attributes.versionString) &&
+    (attributes.appVersionState ?? attributes.appStoreState) === 'PREPARE_FOR_SUBMISSION'
+  )), `editable iOS ${version} draft`);
+
+  const appInfos = await request('GET', `/v1/apps/${app.id}/appInfos`);
+  const infoDraft = exactlyOne(appInfos.filter(({ attributes }) => (
+    (attributes.state ?? attributes.appStoreState) === 'PREPARE_FOR_SUBMISSION'
+  )), 'editable App Information draft');
+
+  const [infoLocales, versionLocales, reviewDetail] = await Promise.all([
+    request('GET', `/v1/appInfos/${infoDraft.id}/appInfoLocalizations?limit=200`),
+    request('GET', `/v1/appStoreVersions/${versionDraft.id}/appStoreVersionLocalizations?limit=200`),
+    request('GET', `/v1/appStoreVersions/${versionDraft.id}/appStoreReviewDetail`, undefined, { optional: true }),
+  ]);
+
+  const currentInfo = infoLocales.find(({ attributes }) => attributes.locale === locale);
+  const currentVersion = versionLocales.find(({ attributes }) => attributes.locale === locale);
+  const infoRelationship = {
+    appInfo: { data: { type: 'appInfos', id: infoDraft.id } },
+  };
+  const versionRelationship = {
+    appStoreVersion: { data: { type: 'appStoreVersions', id: versionDraft.id } },
+  };
+  await saveFields(request, 'appInfoLocalizations', currentInfo, appInfo, infoRelationship, locale);
+  await saveFields(request, 'appStoreVersionLocalizations', currentVersion, storeVersion, versionRelationship, locale);
+  await saveFields(request, 'appStoreReviewDetails', reviewDetail, review, versionRelationship);
+  console.log(`Saved and verified draft ${versionDraft.attributes.versionString} for Apple app ${app.id}.`);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const { APP_STORE_CONNECT_KEY_ID: keyId, APP_STORE_CONNECT_PRIVATE_KEY: privateKey } = process.env;
+    if (!keyId || !privateKey) throw new Error('App Store Connect key ID and private key are required.');
+    await syncMetadata(createClient(keyId, privateKey));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

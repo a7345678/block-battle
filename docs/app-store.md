@@ -27,6 +27,12 @@
 
 关键词可用 `方块,益智,消除,双人,同屏,联机,对战,道具`。
 
+## 自动填写草稿
+
+[自动填写资料](app-store-metadata.json)用于同步简体中文名称、副标题、商店介绍、关键词、隐私政策链接和审核备注。在 App Store Connect 的个人资料生成 Individual API Key，然后将 Key ID 和 `.p8` 文件全文添加到仓库的 Actions Secrets，名称分别为 `APP_STORE_CONNECT_KEY_ID` 和 `APP_STORE_CONNECT_PRIVATE_KEY`。
+
+准备好现有的 iOS 应用记录及其首发草稿后，从 `codex/app-store-metadata` 推送到 `codex/app-store-metadata-run/` 下的新分支，即可触发 **App Store draft metadata**。运行日志会显示 Apple 确认的草稿字段。客服联系方式、截图、价格、地区和审核提交在 App Store Connect 中完成。
+
 ## App Review Notes
 
 No account or review credentials are required. Open **同屏对战** on the home screen to play a two-player match on one device. Touch controls are provided for both players, with portrait and landscape layouts.
