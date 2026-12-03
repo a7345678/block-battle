@@ -1,0 +1,61 @@
+name: iOS store screenshots
+
+on:
+  push:
+    branches: [codex/ios-store-screenshots]
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iPhone-17-Pro-Max
+            width: 1320
+            height: 2868
+          - device: iPad-Pro-13-inch-M5
+            width: 2064
+            height: 2752
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Boot simulator
+        env:
+          SIMULATOR_MODEL: ${{ matrix.device }}
+        run: |
+          device_type="com.apple.CoreSimulator.SimDeviceType.$SIMULATOR_MODEL"
+          runtime=$(xcrun simctl list runtimes --json | jq -r '[.runtimes[] | select(.isAvailable and (.identifier | contains(".iOS-")))] | last.identifier')
+          device=$(xcrun simctl create 'App Store screenshots' "$device_type" "$runtime")
+          xcrun simctl boot "$device"
+          echo "SCREENSHOT_DEVICE=$device" >> "$GITHUB_ENV"
+      - name: Set up Flutter
+        run: |
+          git clone --depth 1 --branch 3.44.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Run the game and capture screenshots
+        run: |
+          flutter pub get --enforce-lockfile
+          xcrun simctl bootstatus "$SCREENSHOT_DEVICE" -b
+          xcrun simctl status_bar "$SCREENSHOT_DEVICE" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+          flutter drive --no-pub -d "$SCREENSHOT_DEVICE" --driver integration_test/app_store_driver.dart --target integration_test/app_store_screenshots.dart
+      - name: Export App Store screenshots
+        env:
+          SCREENSHOT_WIDTH: ${{ matrix.width }}
+          SCREENSHOT_HEIGHT: ${{ matrix.height }}
+        run: |
+          for png in build/app-store-screenshots/*.png; do
+            test "$(sips -g pixelWidth "$png" | awk '/pixelWidth/ {print $2}')" = "$SCREENSHOT_WIDTH"
+            test "$(sips -g pixelHeight "$png" | awk '/pixelHeight/ {print $2}')" = "$SCREENSHOT_HEIGHT"
+            sips -s format jpeg -s formatOptions 95 -s dpiWidth 72 -s dpiHeight 72 "$png" --out "${png%.png}.jpg"
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.device }}-app-store-screenshots
+          path: build/app-store-screenshots/*.jpg
+          if-no-files-found: error
