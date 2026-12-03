@@ -30,9 +30,11 @@ jobs:
           SIMULATOR_MODEL: ${{ matrix.device }}
         run: |
           device_type="com.apple.CoreSimulator.SimDeviceType.$SIMULATOR_MODEL"
-          runtime=$(xcrun simctl list runtimes --json | jq -r '[.runtimes[] | select(.isAvailable and (.identifier | contains(".iOS-")))] | last.identifier')
-          device=$(xcrun simctl create 'App Store screenshots' "$device_type" "$runtime")
-          xcrun simctl boot "$device"
+          device=$(xcrun simctl list devices available --json | jq -r --arg type "$device_type" '[.devices | to_entries | sort_by(.key) | .[].value[] | select(.deviceTypeIdentifier == $type)] | last.udid // empty')
+          test -n "$device"
+          if ! xcrun simctl boot "$device"; then
+            xcrun simctl bootstatus "$device" -b
+          fi
           echo "SCREENSHOT_DEVICE=$device" >> "$GITHUB_ENV"
       - name: Set up Flutter
         run: |
