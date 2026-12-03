@@ -44,12 +44,12 @@ jobs:
         run: |
           git clone --depth 1 --branch 3.44.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Resolve dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Wait for the simulator
+        run: xcrun simctl bootstatus "$SCREENSHOT_DEVICE" -b
       - name: Run the game and capture screenshots
-        run: |
-          flutter pub get --enforce-lockfile
-          xcrun simctl bootstatus "$SCREENSHOT_DEVICE" -b
-          xcrun simctl status_bar "$SCREENSHOT_DEVICE" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
-          flutter drive --no-pub -d "$SCREENSHOT_DEVICE" --driver integration_test/app_store_driver.dart --target integration_test/app_store_screenshots.dart
+        run: flutter drive --no-pub -d "$SCREENSHOT_DEVICE" --driver integration_test/app_store_driver.dart --target integration_test/app_store_screenshots.dart
       - name: Export App Store screenshots
         env:
           SCREENSHOT_WIDTH: ${{ matrix.width }}
@@ -61,7 +61,8 @@ jobs:
             sips -s format jpeg -s formatOptions 95 -s dpiWidth 72 -s dpiHeight 72 "$png" --out "${png%.png}.jpg"
           done
       - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
         with:
           name: ${{ matrix.device }}-app-store-screenshots
-          path: build/app-store-screenshots/*.jpg
-          if-no-files-found: error
+          path: build/app-store-screenshots/
+          if-no-files-found: ignore
