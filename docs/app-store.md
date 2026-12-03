@@ -7,7 +7,7 @@
 | 平台 | iOS（iPhone、iPad） |
 | 名称 | 方块对战 |
 | 副标题 | 同屏双人和好友联机 |
-| Bundle ID | `com.a7345678.tetrisbattle` |
+| Bundle ID | `com.a7345678.blockbattle` |
 | SKU | `block-battle-ios` |
 | 主要语言 | 简体中文 |
 | 类别 | 游戏，益智 |

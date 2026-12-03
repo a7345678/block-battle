@@ -48,7 +48,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               icon: const GameIcon(GameSymbol.copy),
               onPressed: () async {
                 await Clipboard.setData(
-                  const ClipboardData(text: TetrisBattleApp.bundleId),
+                  ClipboardData(text: TetrisBattleApp.bundleId),
                 );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(

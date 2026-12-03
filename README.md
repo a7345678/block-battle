@@ -5,7 +5,7 @@ Flutter iOS-ready **同屏双人 + WebRTC 联机 1v1**：经典俄罗斯方块 +
 | | |
 | --- | --- |
 | **Display name** | 方块对战 |
-| **Bundle ID** | `com.a7345678.tetrisbattle` |
+| **iOS Bundle ID** | `com.a7345678.blockbattle` |
 | **iOS** | 16.0+ |
 | **模式** | 同设备双人 · **联机 1v1（WebRTC DataChannel）** |
 | **本地路径** | `/agent/repos/tetris-battle` |

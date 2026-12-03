@@ -11,7 +11,10 @@ class TetrisBattleApp extends StatelessWidget {
   const TetrisBattleApp({super.key, this.initialRoomCode});
 
   static const String displayName = '方块对战';
-  static const String bundleId = 'com.a7345678.tetrisbattle';
+  static String get bundleId =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+      ? 'com.a7345678.blockbattle'
+      : 'com.a7345678.tetrisbattle';
 
   /// Same-origin privacy page on web and the published policy on native.
   static String get privacyPolicyUrl {
