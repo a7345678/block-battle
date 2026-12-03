@@ -1,0 +1,49 @@
+name: iOS build
+
+on:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'lib/**'
+      - 'assets/**'
+      - 'packages/**'
+      - 'pubspec.*'
+      - '.github/workflows/ios-build.yml'
+  push:
+    branches: [main, codex/ios-app-store]
+    paths:
+      - 'ios/**'
+      - 'lib/**'
+      - 'assets/**'
+      - 'packages/**'
+      - 'pubspec.*'
+      - '.github/workflows/ios-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unsigned-ios:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Flutter
+        run: |
+          git clone --depth 1 --branch 3.44.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Check the iOS SDK and resolve dependencies
+        run: |
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          test "${sdk%%.*}" -ge 26
+          flutter pub get --enforce-lockfile
+      - name: Run Flutter tests
+        run: flutter test --no-pub
+      - name: Build the unsigned iOS app
+        run: |
+          flutter build ios --release --no-codesign --no-pub
+          test -f build/ios/iphoneos/Runner.app/PrivacyInfo.xcprivacy

@@ -37,19 +37,15 @@ class PrivacyScreen extends StatelessWidget {
           const SizedBox(height: 20),
           const _Section(
             title: '我们不做什么',
-            body:
-                '不创建账号，不收集姓名 / 邮箱 / 手机号；不做广告追踪；不在我方服务器保存对战战绩。',
+            body: '不创建账号，不收集姓名 / 邮箱 / 手机号；不做广告追踪；不在我方服务器保存对战战绩。',
           ),
-          const _Section(
-            title: '本地功能',
-            body: '同屏双人对战与音效均在本机完成。',
-          ),
+          const _Section(title: '本地功能', body: '同屏双人对战与音效均在本机完成。'),
           const _Section(
             title: '联机对战（可选）',
             body:
                 '使用「联机对战」时，应用通过 WebRTC DataChannel 在两台设备间直接同步棋盘与操作。'
-                '信令默认走 PeerJS 云（0.peerjs.com），仅交换建连所需 SDP / ICE；'
-                'NAT 穿透默认使用公共 STUN；若双方处于严格对称 NAT，可能连不上，届时可自建 TURN。'
+                'PeerJS 信令和公共 STUN 在建连时会处理房间连接标识、IP 地址和连接候选信息。'
+                '若双方处于严格对称 NAT，可能连不上，届时可自建 TURN。'
                 '房间靠短房间号加入（无额外配对密码）；对战数据 P2P，我方不托管。'
                 '不进入联机则不会发起上述连接。',
           ),
@@ -62,9 +58,9 @@ class PrivacyScreen extends StatelessWidget {
             onTap: () async {
               await Clipboard.setData(ClipboardData(text: url));
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('已复制隐私页链接')),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('已复制隐私页链接')));
               }
             },
           ),

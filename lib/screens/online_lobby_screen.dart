@@ -116,13 +116,20 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
     }
   }
 
-  Future<void> _share() async {
+  Future<void> _share(BuildContext buttonContext) async {
     final code = _session.roomCode;
     if (code == null) return;
     final link = roomInviteUri(Uri.base, code);
+    final button = buttonContext.findRenderObject();
     try {
       await SharePlus.instance.share(
-        ShareParams(uri: link, mailToFallbackEnabled: false),
+        ShareParams(
+          uri: link,
+          sharePositionOrigin: button is RenderBox
+              ? button.localToGlobal(Offset.zero) & button.size
+              : null,
+          mailToFallbackEnabled: false,
+        ),
       );
     } catch (_) {
       if (!mounted) return;
@@ -255,9 +262,11 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
                               onPressed: _copyLink,
                               child: const Text('复制链接'),
                             ),
-                            FilledButton.tonal(
-                              onPressed: _share,
-                              child: const Text('分享链接'),
+                            Builder(
+                              builder: (buttonContext) => FilledButton.tonal(
+                                onPressed: () => _share(buttonContext),
+                                child: const Text('分享链接'),
+                              ),
                             ),
                             TextButton(
                               onPressed: _copyCode,

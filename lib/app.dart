@@ -13,7 +13,7 @@ class TetrisBattleApp extends StatelessWidget {
   static const String displayName = '方块对战';
   static const String bundleId = 'com.a7345678.tetrisbattle';
 
-  /// Same-origin privacy page when running as web; otherwise in-app path label.
+  /// Same-origin privacy page on web and the published policy on native.
   static String get privacyPolicyUrl {
     final base = Uri.base;
     if (base.hasScheme &&
@@ -32,7 +32,7 @@ class TetrisBattleApp extends StatelessWidget {
         path: privacyPath,
       ).toString();
     }
-    return 'app://privacy';
+    return '${publicGameUrl}privacy.html';
   }
 
   /// From `?room=` / `#/r/` when the web share link is opened.

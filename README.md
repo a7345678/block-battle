@@ -79,11 +79,9 @@ flutter build web --release --base-href / --output app-web
 # 然后 publish-app / 合 PR
 ```
 
-## App Store 下一步
+## App Store 首发
 
-1. Apple Developer App ID = `com.a7345678.tetrisbattle`  
-2. 如需独立域名隐私政策，可替换 `web/privacy.html` 并保持应用内披露一致  
-3. 审核说明：同设备双人 + 可选 WebRTC 联机；无追踪、无账号
+填写 [App Store 上架材料](docs/app-store.md)。iOS 无签名构建检查可在 GitHub Actions 的 **iOS build** 工作流中查看。
 
 ## 隐私
 

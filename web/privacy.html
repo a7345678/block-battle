@@ -49,15 +49,15 @@
     <h2>联机对战（可选）</h2>
     <p>当你使用「联机对战」时，本应用会通过 <strong>WebRTC DataChannel</strong> 在两台设备之间直接同步棋盘与操作。</p>
     <ul>
-      <li><strong>信令</strong>：默认连接 PeerJS 云服务 <code>0.peerjs.com</code>（仅交换建立连接所需的会话描述 / ICE 候选；可自建 PeerServer 覆盖）</li>
+      <li><strong>信令</strong>：连接 PeerJS 云服务 <code>0.peerjs.com</code>。PeerJS 信令和公共 STUN 服务会在建连时处理房间连接标识、IP 地址和连接候选信息。</li>
       <li><strong>NAT 穿透</strong>：默认使用公共 STUN；严格对称 NAT 下可能连不上，可自行配置 TURN</li>
       <li><strong>房间</strong>：靠短房间号加入，无额外配对密码</li>
       <li><strong>对战内容</strong>：房间号、棋盘快照与按键指令在对端之间传输；我方不托管这些内容</li>
     </ul>
     <p>若你不使用联机功能，则不会发起上述网络连接（除你主动打开的本页或应用资源外）。</p>
 
-    <h2>联系</h2>
-    <p>上架或更换正式隐私政策域名时，请同步更新本页与应用内设置入口。</p>
+    <h2>联系与支持</h2>
+    <p>如需反馈游戏问题或咨询隐私说明，请通过 <a href="https://github.com/a7345678/tetris-battle/issues">方块对战支持页面</a> 联系维护者。公开反馈请勿附上个人资料。</p>
   </main>
 </body>
 </html>
