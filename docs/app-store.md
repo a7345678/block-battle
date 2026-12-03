@@ -14,7 +14,7 @@
 | 首发版本 | `1.0.0` |
 | 定价 | 免费 |
 | 隐私政策 | https://h5.aigrowpark.com/tetris-battle/privacy.html |
-| 支持页面 | https://github.com/a7345678/tetris-battle/issues |
+| 支持页面 | [现有反馈入口](https://github.com/a7345678/tetris-battle/issues)，提审前补公开客服联系方式 |
 
 ## 商店介绍
 
@@ -37,4 +37,5 @@ To test multiplayer, open **联机对战** and tap **创建房间** on one devic
 
 - 用 Apple 团队签名，在 Xcode 26 或以上版本构建并上传 TestFlight。在 iPhone 和 iPad 真机验证同屏、房间分享及联机，再提交审核。
 - 提供 iPhone 和 iPad 的实际游戏截图，并由账号持有人填写 App Review 联系信息、年龄分级和地区可用性。
+- 同步发布更新后的隐私政策。App Store 的支持页面需要展示玩家能使用的联系方式，例如客服邮箱。
 - 核实 PeerJS、STUN 及其他第三方依赖的数据处理后填写 App Privacy。游戏本身无账号和广告追踪。联机使用标准 WebRTC 加密，需按拟发布地区完成加密出口合规问卷。
