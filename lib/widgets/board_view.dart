@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../game/player_board.dart';
 import '../game/tetromino.dart';
 import 'clear_burst_overlay.dart';
+import 'item_effect_overlay.dart';
 
 class BoardView extends StatelessWidget {
   const BoardView({
@@ -63,6 +64,12 @@ class BoardView extends StatelessWidget {
                 painter: _FogNoisePainter(seed: board.name.hashCode),
                 child: const SizedBox.expand(),
               ),
+            ),
+          for (final effect in board.itemEffects)
+            ItemEffectOverlay(
+              key: ValueKey(('item', effect.id)),
+              effect: effect,
+              showLabel: identical(effect, board.itemEffects.last),
             ),
         ],
       ),
@@ -126,14 +133,22 @@ class _BoardPainter extends CustomPainter {
     }
 
     void drawCell(int r, int c, Color color, {double alpha = 1}) {
-      final rect = Rect.fromLTWH(c * cellW + 1, r * cellH + 1, cellW - 2, cellH - 2);
-      final paint = Paint()..color = color.withValues(alpha: alpha * (dimmed ? 0.45 : 1));
+      final rect = Rect.fromLTWH(
+        c * cellW + 1,
+        r * cellH + 1,
+        cellW - 2,
+        cellH - 2,
+      );
+      final paint = Paint()
+        ..color = color.withValues(alpha: alpha * (dimmed ? 0.45 : 1));
       canvas.drawRRect(
         RRect.fromRectAndRadius(rect, const Radius.circular(2)),
         paint,
       );
       final gloss = Paint()
-        ..color = Colors.white.withValues(alpha: 0.12 * alpha * (dimmed ? 0.45 : 1));
+        ..color = Colors.white.withValues(
+          alpha: 0.12 * alpha * (dimmed ? 0.45 : 1),
+        );
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(rect.left, rect.top, rect.width, rect.height * 0.35),
@@ -189,9 +204,7 @@ class MiniPiece extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _MiniPainter(type),
-      ),
+      child: CustomPaint(painter: _MiniPainter(type)),
     );
   }
 }

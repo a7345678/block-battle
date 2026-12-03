@@ -24,9 +24,6 @@ class BattleController extends ChangeNotifier {
   Timer? _gravityTimer;
   Timer? _fxTimer;
 
-  /// One-shot tip for first match in this process.
-  static bool showItemTip = true;
-
   void start() {
     p1.reset();
     p2.reset();
@@ -40,30 +37,18 @@ class BattleController extends ChangeNotifier {
 
   void rematch() => start();
 
-  void dismissItemTip() {
-    if (!showItemTip) return;
-    showItemTip = false;
-    notifyListeners();
-  }
-
   void _restartGravity() {
     _gravityTimer?.cancel();
     _gravityTimer = Timer.periodic(gravityInterval, (_) => _onGravity());
   }
 
-  /// Keeps timed FX (blind/lock/double) visually updating while playing.
   void _restartFxTicker() {
     _fxTimer?.cancel();
     _fxTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
-      if (phase != BattlePhase.playing) return;
-      if (p1.isBlinded ||
-          p2.isBlinded ||
-          p1.isRotateLocked ||
-          p2.isRotateLocked ||
-          p1.hasDoubleActive ||
-          p2.hasDoubleActive) {
-        notifyListeners();
-      }
+      final now = DateTime.now();
+      final p1Changed = p1.expireTimedEffects(now);
+      final p2Changed = p2.expireTimedEffects(now);
+      if (p1Changed || p2Changed) notifyListeners();
     });
   }
 
@@ -90,6 +75,13 @@ class BattleController extends ChangeNotifier {
   }) {
     if (attack <= 0) return;
     final landed = defender.receiveAttack(attack, pierce: pierce);
+    if (landed < attack) {
+      defender.showItemEffect(ItemType.shield, ItemEffectKind.blocked);
+      GameSfx.item(ItemEffectKind.blocked);
+    }
+    if (pierce && landed > 0) {
+      defender.showItemEffect(ItemType.pierceArrow, ItemEffectKind.hit);
+    }
     if (pierce) attacker.consumePierceIfArmed();
     if (landed > 0) {
       attacker.score += landed * attackScorePerLandedLine;
@@ -144,7 +136,7 @@ class BattleController extends ChangeNotifier {
 
   void p1Right() {
     if (phase != BattlePhase.playing) return;
-    if (p1.move(0, 1)) GameSfx.move();
+    if (p1.move(0, 1)) GameSfx.move(right: true);
     notifyListeners();
   }
 
@@ -192,7 +184,7 @@ class BattleController extends ChangeNotifier {
 
   void p2Right() {
     if (phase != BattlePhase.playing) return;
-    if (p2.move(0, 1)) GameSfx.move();
+    if (p2.move(0, 1)) GameSfx.move(right: true);
     notifyListeners();
   }
 
@@ -231,12 +223,17 @@ class BattleController extends ChangeNotifier {
     _useItem(p2, opponent: p1, slot: slot);
   }
 
-  void _useItem(PlayerBoard self, {required PlayerBoard opponent, required int slot}) {
+  void _useItem(
+    PlayerBoard self, {
+    required PlayerBoard opponent,
+    required int slot,
+  }) {
     if (phase != BattlePhase.playing) return;
-    dismissItemTip();
     final item = self.inventory.take(slot);
     if (item == null) return;
 
+    self.showItemEffect(item, ItemEffectKind.cast);
+    var sound = ItemEffectKind.cast;
     switch (item) {
       case ItemType.garbageHammer:
         final pierce = self.pierceArmed;
@@ -246,9 +243,14 @@ class BattleController extends ChangeNotifier {
         );
         if (pierce) self.consumePierceIfArmed();
         self.attackSent += landed;
+        if (landed < garbageHammerLines) {
+          opponent.showItemEffect(ItemType.shield, ItemEffectKind.blocked);
+          sound = ItemEffectKind.blocked;
+        }
         if (landed > 0) {
           self.score += landed * attackScorePerLandedLine;
-          GameSfx.attack();
+          opponent.showItemEffect(item, ItemEffectKind.hit);
+          sound = ItemEffectKind.hit;
         }
       case ItemType.pierceArrow:
         self.armPierce();
@@ -260,9 +262,14 @@ class BattleController extends ChangeNotifier {
         self.sweepBottom();
       case ItemType.blind:
         opponent.applyBlind();
+        opponent.showItemEffect(item, ItemEffectKind.hit);
+        sound = ItemEffectKind.hit;
       case ItemType.lockKey:
         opponent.applyLockKey();
+        opponent.showItemEffect(item, ItemEffectKind.hit);
+        sound = ItemEffectKind.hit;
     }
+    GameSfx.item(sound);
     _checkWinner();
     notifyListeners();
   }
@@ -276,12 +283,7 @@ class BattleController extends ChangeNotifier {
       GameSfx.clear(result.cleared);
       if (result.attack > 0) GameSfx.attack();
     }
-    _deliverAttack(
-      board,
-      toOpponent,
-      result.attack,
-      pierce: result.pierce,
-    );
+    _deliverAttack(board, toOpponent, result.attack, pierce: result.pierce);
   }
 
   @override

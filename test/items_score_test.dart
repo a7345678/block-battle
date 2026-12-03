@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tetris_battle/audio/game_sfx.dart';
+import 'package:tetris_battle/game/battle_controller.dart';
 import 'package:tetris_battle/game/items.dart';
 import 'package:tetris_battle/game/player_board.dart';
 import 'package:tetris_battle/game/tetromino.dart';
@@ -64,9 +66,102 @@ void main() {
     }
     final removed = board.sweepBottom();
     expect(removed, 2);
-    expect(
-      board.grid[PlayerBoard.rows - 1].every((c) => c == null),
-      isTrue,
-    );
+    expect(board.grid[PlayerBoard.rows - 1].every((c) => c == null), isTrue);
+  });
+  group('item activation', () {
+    late BattleController battle;
+
+    setUp(() {
+      GameSfx.enabled = false;
+      battle = BattleController()..start();
+    });
+
+    tearDown(() {
+      battle.dispose();
+      GameSfx.enabled = true;
+    });
+
+    test('hammer inserts rows and gives both boards distinct cues', () {
+      battle.p2.activeRow = 12;
+      battle.p1.inventory.tryAdd(ItemType.garbageHammer);
+      battle.p1UseItem(0);
+
+      expect(battle.p1.inventory.slots[0], isNull);
+      expect(battle.p1.itemEffects.single.kind, ItemEffectKind.cast);
+      expect(battle.p2.itemEffects.single.kind, ItemEffectKind.hit);
+      expect(battle.p2.itemEffects.single.item, ItemType.garbageHammer);
+      expect(
+        battle.p2.grid.last.where((cell) => cell?.garbage == true).length,
+        9,
+      );
+      expect(battle.p2.activeRow, 12 - garbageHammerLines);
+      expect(battle.p1.attackSent, garbageHammerLines);
+      expect(battle.p1.score, garbageHammerLines * attackScorePerLandedLine);
+    });
+
+    test('shield stops hammer, and a blocked attack gives a shield cue', () {
+      battle.p2.armShield();
+      battle.p1.inventory.tryAdd(ItemType.garbageHammer);
+      battle.p1UseItem(0);
+      expect(battle.p2.shieldCharges, shieldMaxCharges - garbageHammerLines);
+      expect(battle.p2.itemEffects.single.kind, ItemEffectKind.blocked);
+      expect(battle.p2.itemEffects.single.item, ItemType.shield);
+      expect(battle.p1.score, 0);
+    });
+
+    for (final item in [ItemType.blind, ItemType.lockKey]) {
+      test('${item.name} applies to the other board and expires', () {
+        battle.p2.inventory.tryAdd(item);
+        battle.p2UseItem(0);
+        expect(battle.p1.itemEffects.single.item, item);
+        expect(battle.p1.itemEffects.single.kind, ItemEffectKind.hit);
+        expect(battle.p2.itemEffects.single.kind, ItemEffectKind.cast);
+        expect(battle.p1.isBlinded, item == ItemType.blind);
+        expect(battle.p1.isRotateLocked, item == ItemType.lockKey);
+        expect(battle.p2.isBlinded || battle.p2.isRotateLocked, isFalse);
+
+        expect(
+          battle.p1.expireTimedEffects(
+            DateTime.now().add(const Duration(seconds: 4)),
+          ),
+          isTrue,
+        );
+        expect(battle.p1.itemEffects, isEmpty);
+        expect(battle.p1.isBlinded || battle.p1.isRotateLocked, isFalse);
+      });
+    }
+
+    for (final item in [
+      ItemType.pierceArrow,
+      ItemType.doubleBomb,
+      ItemType.shield,
+      ItemType.sweep,
+    ]) {
+      test('${item.name} gives a cue and acts on the caster', () {
+        battle.p1.grid.last[0] = const Cell(PieceType.l);
+        battle.p1.inventory.tryAdd(item);
+        battle.p1UseItem(0);
+        expect(battle.p1.itemEffects.single.kind, ItemEffectKind.cast);
+        expect(battle.p2.itemEffects, isEmpty);
+        expect(battle.p1.pierceArmed, item == ItemType.pierceArrow);
+        expect(battle.p1.hasDoubleActive, item == ItemType.doubleBomb);
+        expect(
+          battle.p1.shieldCharges,
+          item == ItemType.shield ? shieldMaxCharges : 0,
+        );
+        expect(battle.p1.grid.last[0] == null, item == ItemType.sweep);
+      });
+    }
+
+    test('cooldown rejects a second use without starting an effect', () {
+      battle.p1.inventory.tryAdd(ItemType.pierceArrow);
+      battle.p1.inventory.tryAdd(ItemType.doubleBomb);
+      battle.p1UseItem(0);
+      battle.p1UseItem(1);
+      expect(battle.p1.itemEffects.length, 1);
+      expect(battle.p1.inventory.slots[1], ItemType.doubleBomb);
+      battle.rematch();
+      expect(battle.p1.itemEffects, isEmpty);
+    });
   });
 }

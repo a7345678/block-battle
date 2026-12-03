@@ -2,63 +2,33 @@ import 'package:flutter/material.dart';
 
 import '../game/items.dart';
 import '../game/player_board.dart';
+import 'game_icon.dart';
 
-/// Two 44pt item slots for one player — tap to use.
-class ItemInventoryBar extends StatelessWidget {
-  const ItemInventoryBar({
+class InventorySlotButton extends StatelessWidget {
+  const InventorySlotButton({
     super.key,
     required this.board,
+    required this.index,
     required this.accent,
     required this.onUse,
   });
 
   final PlayerBoard board;
+  final int index;
   final Color accent;
-  final void Function(int slot) onUse;
+  final ValueChanged<int> onUse;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < inventorySlots; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
-          _ItemSlot(
-            item: board.inventory.slots[i],
-            accent: accent,
-            shieldCharges: board.shieldCharges,
-            enabled: board.inventory.canUse,
-            onTap: () => onUse(i),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _ItemSlot extends StatelessWidget {
-  const _ItemSlot({
-    required this.item,
-    required this.accent,
-    required this.shieldCharges,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final ItemType? item;
-  final Color accent;
-  final int shieldCharges;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
+    final item = board.inventory.slots[index];
+    final enabled = board.inventory.canUse;
+    final shieldCharges = board.shieldCharges;
     const size = 44.0;
     final filled = item != null;
     return Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: (_) {
-        if (filled && enabled) onTap();
+        if (filled && enabled) onUse(index);
       },
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 80),
@@ -82,8 +52,8 @@ class _ItemSlot extends StatelessWidget {
               ? Stack(
                   children: [
                     Center(
-                      child: Icon(
-                        _iconFor(item!),
+                      child: GameIcon(
+                        _iconFor(item),
                         size: 22,
                         color: Colors.white.withValues(alpha: 0.95),
                       ),
@@ -108,7 +78,7 @@ class _ItemSlot extends StatelessWidget {
                       left: 2,
                       top: 1,
                       child: Text(
-                        item!.label,
+                        item.label,
                         style: TextStyle(
                           fontSize: 8,
                           fontWeight: FontWeight.w700,
@@ -119,8 +89,8 @@ class _ItemSlot extends StatelessWidget {
                   ],
                 )
               : Center(
-                  child: Icon(
-                    Icons.add,
+                  child: GameIcon(
+                    GameSymbol.plus,
                     size: 14,
                     color: Colors.white.withValues(alpha: 0.15),
                   ),
@@ -130,33 +100,29 @@ class _ItemSlot extends StatelessWidget {
     );
   }
 
-  IconData _iconFor(ItemType type) {
+  GameSymbol _iconFor(ItemType type) {
     switch (type) {
       case ItemType.garbageHammer:
-        return Icons.hardware;
+        return GameSymbol.hammer;
       case ItemType.pierceArrow:
-        return Icons.north_east;
+        return GameSymbol.pierce;
       case ItemType.doubleBomb:
-        return Icons.bolt;
+        return GameSymbol.bolt;
       case ItemType.shield:
-        return Icons.shield;
+        return GameSymbol.shield;
       case ItemType.sweep:
-        return Icons.cleaning_services;
+        return GameSymbol.sweep;
       case ItemType.blind:
-        return Icons.blur_on;
+        return GameSymbol.blind;
       case ItemType.lockKey:
-        return Icons.lock;
+        return GameSymbol.lock;
     }
   }
 }
 
 /// Thin score strip beside the board — does not steal playfield space.
 class BoardScoreLabel extends StatelessWidget {
-  const BoardScoreLabel({
-    super.key,
-    required this.score,
-    required this.accent,
-  });
+  const BoardScoreLabel({super.key, required this.score, required this.accent});
 
   final int score;
   final Color accent;
@@ -170,9 +136,7 @@ class BoardScoreLabel extends StatelessWidget {
         fontWeight: FontWeight.w800,
         letterSpacing: 0.2,
         color: accent.withValues(alpha: 0.95),
-        shadows: const [
-          Shadow(color: Colors.black87, blurRadius: 3),
-        ],
+        shadows: const [Shadow(color: Colors.black87, blurRadius: 3)],
       ),
     );
   }

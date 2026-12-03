@@ -1,5 +1,17 @@
 import 'room_code.dart';
 
+/// Build a room URL at the same web deployment path as the current page.
+Uri roomInviteUri(Uri base, String code) {
+  if ((base.scheme != 'http' && base.scheme != 'https') || base.host.isEmpty) {
+    base = Uri.parse('http://127.0.0.1/');
+  }
+  final page = base.path.endsWith('/index.html') ? base.resolve('.') : base;
+  final path = page.path.endsWith('/') ? page.path : '${page.path}/';
+  return Uri.parse(
+    '${page.origin}$path',
+  ).replace(queryParameters: {'room': code});
+}
+
 /// Parse room code from web / app launch URI.
 ///
 /// Supports:

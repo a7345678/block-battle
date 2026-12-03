@@ -2,21 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../game/battle_controller.dart';
-import '../game/player_board.dart';
-import '../widgets/board_view.dart';
-import '../widgets/item_inventory.dart';
-import '../widgets/touch_controls.dart';
+import '../widgets/game_icon.dart';
+import '../widgets/player_battle_pane.dart';
 
-/// Same-device 2P battle.
-///
-/// Portrait (对坐): opposite ends of the phone.
-/// - Top half: 玩家1, rotated 180°, touch pad on the outer (top) edge
-/// - Bottom half: 玩家2, upright, touch pad on the outer (bottom) edge
-///
-/// Landscape (并列): two upright zones side by side.
-/// - Left: 玩家1, vertical pad on the outer (left) edge
-/// - Right: 玩家2, vertical pad on the outer (right) edge
-/// - NEXT / HOLD beside each board; multi-touch via pointer Listener pads
+/// Two players face each other in portrait and sit side by side in landscape.
 class BattleScreen extends StatefulWidget {
   const BattleScreen({super.key});
 
@@ -24,9 +13,20 @@ class BattleScreen extends StatefulWidget {
   State<BattleScreen> createState() => _BattleScreenState();
 }
 
+enum _BattleLayout {
+  automatic('自动'),
+  portrait('竖屏对坐'),
+  landscape('横屏并排');
+
+  const _BattleLayout(this.label);
+
+  final String label;
+}
+
 class _BattleScreenState extends State<BattleScreen> {
   late final BattleController _battle;
   final FocusNode _focus = FocusNode();
+  var _layout = _BattleLayout.automatic;
 
   static const _p1Accent = Color(0xFF2EC4B6);
   static const _p2Accent = Color(0xFFF4A261);
@@ -151,33 +151,35 @@ class _BattleScreenState extends State<BattleScreen> {
                   children: [
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        final landscape =
-                            constraints.maxWidth > constraints.maxHeight;
+                        final landscape = switch (_layout) {
+                          _BattleLayout.automatic =>
+                            constraints.maxWidth > constraints.maxHeight,
+                          _BattleLayout.portrait => false,
+                          _BattleLayout.landscape => true,
+                        };
+                        final layoutMenu = _LayoutMenu(
+                          layout: _layout,
+                          onSelected: (layout) {
+                            setState(() => _layout = layout);
+                            _focus.requestFocus();
+                          },
+                        );
                         if (landscape) {
                           return _LandscapeSideBySide(
                             battle: _battle,
                             p1Accent: _p1Accent,
                             p2Accent: _p2Accent,
+                            layoutMenu: layoutMenu,
                           );
                         }
                         return _PortraitOppositeEnds(
                           battle: _battle,
                           p1Accent: _p1Accent,
                           p2Accent: _p2Accent,
+                          layoutMenu: layoutMenu,
                         );
                       },
                     ),
-                    if (BattleController.showItemTip &&
-                        _battle.phase == BattlePhase.playing)
-                      Positioned(
-                        left: 12,
-                        right: 12,
-                        // Keep clear of landscape outer pads / portrait bottom pad.
-                        top: 10,
-                        child: _ItemTipBanner(
-                          onDismiss: _battle.dismissItemTip,
-                        ),
-                      ),
                     if (_battle.phase == BattlePhase.finished)
                       _ResultOverlay(
                         winnerName: _battle.winnerName ?? '',
@@ -202,17 +204,19 @@ class _BattleScreenState extends State<BattleScreen> {
   }
 }
 
-/// Prototype layout: top P1 @ 180°, bottom P2 upright, pads on outer edges.
+/// Rotate the upper playfield so both players face their controls.
 class _PortraitOppositeEnds extends StatelessWidget {
   const _PortraitOppositeEnds({
     required this.battle,
     required this.p1Accent,
     required this.p2Accent,
+    required this.layoutMenu,
   });
 
   final BattleController battle;
   final Color p1Accent;
   final Color p2Accent;
+  final Widget layoutMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +225,7 @@ class _PortraitOppositeEnds extends StatelessWidget {
         Expanded(
           child: RotatedBox(
             quarterTurns: 2,
-            child: _PlayerEnd(
+            child: PlayerBattlePane(
               board: battle.p1,
               accent: p1Accent,
               finished: battle.phase == BattlePhase.finished,
@@ -235,9 +239,9 @@ class _PortraitOppositeEnds extends StatelessWidget {
             ),
           ),
         ),
-        _CenterStatusBar(battle: battle),
+        _CenterStatusBar(battle: battle, layoutMenu: layoutMenu),
         Expanded(
-          child: _PlayerEnd(
+          child: PlayerBattlePane(
             board: battle.p2,
             accent: p2Accent,
             finished: battle.phase == BattlePhase.finished,
@@ -256,9 +260,10 @@ class _PortraitOppositeEnds extends StatelessWidget {
 }
 
 class _CenterStatusBar extends StatelessWidget {
-  const _CenterStatusBar({required this.battle});
+  const _CenterStatusBar({required this.battle, required this.layoutMenu});
 
   final BattleController battle;
+  final Widget layoutMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -285,11 +290,12 @@ class _CenterStatusBar extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           _MiniIconBtn(
-            icon: Icons.close,
+            icon: GameSymbol.close,
             tooltip: '返回',
             onTap: () => Navigator.of(context).maybePop(),
           ),
           _MiniTextBtn(label: '重开', onTap: battle.rematch),
+          layoutMenu,
           const Spacer(),
           _GarbagePips(count: g1, color: const Color(0xFF2EC4B6), label: '1'),
           const SizedBox(width: 4),
@@ -309,14 +315,53 @@ class _CenterStatusBar extends StatelessWidget {
   }
 }
 
-class _MiniIconBtn extends StatelessWidget {
-  const _MiniIconBtn({
-    required this.icon,
-    required this.onTap,
-    this.tooltip,
-  });
+class _LayoutMenu extends StatelessWidget {
+  const _LayoutMenu({required this.layout, required this.onSelected});
 
-  final IconData icon;
+  final _BattleLayout layout;
+  final ValueChanged<_BattleLayout> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 34,
+      height: 28,
+      child: PopupMenuButton<_BattleLayout>(
+        tooltip: '切换布局',
+        initialValue: layout,
+        onSelected: onSelected,
+        padding: EdgeInsets.zero,
+        icon: const GameIcon(GameSymbol.layout, size: 18),
+        itemBuilder: (context) => [
+          for (final option in _BattleLayout.values)
+            PopupMenuItem(
+              value: option,
+              child: Semantics(
+                selected: option == layout,
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 20,
+                      child: option == layout
+                          ? const GameIcon(GameSymbol.check, size: 16)
+                          : null,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(option.label),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniIconBtn extends StatelessWidget {
+  const _MiniIconBtn({required this.icon, required this.onTap, this.tooltip});
+
+  final GameSymbol icon;
   final VoidCallback onTap;
   final String? tooltip;
 
@@ -328,7 +373,11 @@ class _MiniIconBtn extends StatelessWidget {
       child: SizedBox(
         width: 24,
         height: 24,
-        child: Icon(icon, size: 14, color: Colors.white.withValues(alpha: 0.5)),
+        child: GameIcon(
+          icon,
+          size: 14,
+          color: Colors.white.withValues(alpha: 0.5),
+        ),
       ),
     );
     if (tooltip == null) return child;
@@ -412,269 +461,29 @@ class _GarbagePips extends StatelessWidget {
   }
 }
 
-/// One player's end: maximize equal board area; dense NEXT/HOLD + outer pad.
-class _PlayerEnd extends StatelessWidget {
-  const _PlayerEnd({
-    required this.board,
-    required this.accent,
-    required this.onLeft,
-    required this.onRight,
-    required this.onSoft,
-    required this.onHard,
-    required this.onRotate,
-    required this.onHold,
-    required this.onUseItem,
-    required this.finished,
-  });
-
-  final PlayerBoard board;
-  final Color accent;
-  final VoidCallback onLeft;
-  final VoidCallback onRight;
-  final VoidCallback onSoft;
-  final VoidCallback onHard;
-  final VoidCallback onRotate;
-  final VoidCallback onHold;
-  final void Function(int slot) onUseItem;
-  final bool finished;
-
-  static const double _sideW = 38;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 1, 2, 1),
-      child: Column(
-        children: [
-          // Board cluster fills remaining height (equal flex from parent).
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _SideBox(
-                  width: _sideW,
-                  title: 'N',
-                  accent: accent,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final t in board.nextQueue.take(2))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 1),
-                          child: MiniPiece(type: t, size: 22),
-                        ),
-                      const SizedBox(height: 4),
-                      BoardScoreLabel(score: board.score, accent: accent),
-                      if (board.hasDoubleActive)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            '×2',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                              color: accent.withValues(alpha: 0.9),
-                            ),
-                          ),
-                        ),
-                      if (board.pierceArmed)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 1),
-                          child: Icon(
-                            Icons.north_east,
-                            size: 11,
-                            color: accent.withValues(alpha: 0.85),
-                          ),
-                        ),
-                      if (board.shieldCharges > 0)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 1),
-                          child: Text(
-                            '盾${board.shieldCharges}',
-                            style: TextStyle(
-                              fontSize: 8,
-                              color: Colors.white.withValues(alpha: 0.55),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 2),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      // Fit largest 10×20 board into the equal half.
-                      final maxW = constraints.maxWidth;
-                      final maxH = constraints.maxHeight;
-                      final byHeight =
-                          maxH * PlayerBoard.cols / PlayerBoard.rows;
-                      final boardW = maxW < byHeight ? maxW : byHeight;
-                      return Center(
-                        child: SizedBox(
-                          width: boardW,
-                          height: boardW * PlayerBoard.rows / PlayerBoard.cols,
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: BoardView(
-                                  board: board,
-                                  accent: accent,
-                                  dimmed: finished && board.toppedOut,
-                                ),
-                              ),
-                              Positioned(
-                                left: 3,
-                                top: 2,
-                                child: Text(
-                                  board.name,
-                                  style: TextStyle(
-                                    color: accent.withValues(alpha: 0.9),
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 9,
-                                    shadows: const [
-                                      Shadow(
-                                        color: Colors.black87,
-                                        blurRadius: 3,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              if (board.itemFeedback != null &&
-                                  board.itemFeedback!.overflowScore > 0)
-                                Positioned(
-                                  right: 4,
-                                  top: 4,
-                                  child: Text(
-                                    '+${board.itemFeedback!.overflowScore}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: accent,
-                                      shadows: const [
-                                        Shadow(
-                                          color: Colors.black87,
-                                          blurRadius: 3,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(width: 2),
-                _SideBox(
-                  width: _sideW,
-                  title: 'H',
-                  accent: accent,
-                  onTap: onHold,
-                  child: MiniPiece(type: board.hold, size: 26),
-                ),
-              ],
-            ),
-          ),
-          // Item slots in thumb zone (outer edge), then pad.
-          Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 1),
-            child: ItemInventoryBar(
-              board: board,
-              accent: accent,
-              onUse: onUseItem,
-            ),
-          ),
-          TouchControls(
-            accent: accent,
-            compact: true,
-            rotateLocked: board.isRotateLocked,
-            onLeft: onLeft,
-            onRight: onRight,
-            onSoft: onSoft,
-            onHard: onHard,
-            onRotate: onRotate,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SideBox extends StatelessWidget {
-  const _SideBox({
-    required this.title,
-    required this.child,
-    required this.accent,
-    required this.width,
-    this.onTap,
-  });
-
-  final String title;
-  final Widget child;
-  final Color accent;
-  final double width;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final box = Container(
-      width: width,
-      padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 1),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0A101C),
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: accent.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 8,
-              letterSpacing: 0.4,
-              color: accent.withValues(alpha: 0.85),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Expanded(child: Align(alignment: Alignment.topCenter, child: child)),
-        ],
-      ),
-    );
-    if (onTap == null) return box;
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (_) => onTap!(),
-      child: box,
-    );
-  }
-}
-
-/// Landscape: P1 | status | P2, controls on the outer left/right edges.
+/// Keep both playfields beside the centre status rail.
 class _LandscapeSideBySide extends StatelessWidget {
   const _LandscapeSideBySide({
     required this.battle,
     required this.p1Accent,
     required this.p2Accent,
+    required this.layoutMenu,
   });
 
   final BattleController battle;
   final Color p1Accent;
   final Color p2Accent;
+  final Widget layoutMenu;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         Expanded(
-          child: _LandscapePlayerPane(
+          child: PlayerBattlePane(
+            alignment: Alignment.centerRight,
             board: battle.p1,
             accent: p1Accent,
-            controlsOnStart: true,
             finished: battle.phase == BattlePhase.finished,
             onLeft: battle.p1Left,
             onRight: battle.p1Right,
@@ -685,12 +494,12 @@ class _LandscapeSideBySide extends StatelessWidget {
             onUseItem: battle.p1UseItem,
           ),
         ),
-        _LandscapeStatusRail(battle: battle),
+        _LandscapeStatusRail(battle: battle, layoutMenu: layoutMenu),
         Expanded(
-          child: _LandscapePlayerPane(
+          child: PlayerBattlePane(
+            alignment: Alignment.centerLeft,
             board: battle.p2,
             accent: p2Accent,
-            controlsOnStart: false,
             finished: battle.phase == BattlePhase.finished,
             onLeft: battle.p2Left,
             onRight: battle.p2Right,
@@ -707,9 +516,10 @@ class _LandscapeSideBySide extends StatelessWidget {
 }
 
 class _LandscapeStatusRail extends StatelessWidget {
-  const _LandscapeStatusRail({required this.battle});
+  const _LandscapeStatusRail({required this.battle, required this.layoutMenu});
 
   final BattleController battle;
+  final Widget layoutMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -736,40 +546,32 @@ class _LandscapeStatusRail extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           _MiniIconBtn(
-            icon: Icons.close,
+            icon: GameSymbol.close,
             tooltip: '返回',
             onTap: () => Navigator.of(context).maybePop(),
           ),
           _MiniTextBtn(label: '重开', onTap: battle.rematch),
-          const Spacer(),
-          _RailGarbage(count: g1, color: const Color(0xFF2EC4B6), label: '1'),
-          const SizedBox(height: 8),
-          _RailGarbage(count: g2, color: const Color(0xFFF4A261), label: '2'),
-          const Spacer(),
-          Text(
-            '${battle.p1.score}',
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF2EC4B6).withValues(alpha: 0.85),
+          layoutMenu,
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                children: [
+                  _RailGarbage(
+                    count: g1,
+                    color: const Color(0xFF2EC4B6),
+                    label: '1',
+                  ),
+                  const SizedBox(height: 8),
+                  _RailGarbage(
+                    count: g2,
+                    color: const Color(0xFFF4A261),
+                    label: '2',
+                  ),
+                ],
+              ),
             ),
           ),
-          Text(
-            ':',
-            style: TextStyle(
-              fontSize: 9,
-              color: Colors.white.withValues(alpha: 0.4),
-            ),
-          ),
-          Text(
-            '${battle.p2.score}',
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFFF4A261).withValues(alpha: 0.85),
-            ),
-          ),
-          const SizedBox(height: 4),
         ],
       ),
     );
@@ -821,255 +623,6 @@ class _RailGarbage extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _LandscapePlayerPane extends StatelessWidget {
-  const _LandscapePlayerPane({
-    required this.board,
-    required this.accent,
-    required this.controlsOnStart,
-    required this.onLeft,
-    required this.onRight,
-    required this.onSoft,
-    required this.onHard,
-    required this.onRotate,
-    required this.onHold,
-    required this.onUseItem,
-    required this.finished,
-  });
-
-  final PlayerBoard board;
-  final Color accent;
-  final bool controlsOnStart;
-  final VoidCallback onLeft;
-  final VoidCallback onRight;
-  final VoidCallback onSoft;
-  final VoidCallback onHard;
-  final VoidCallback onRotate;
-  final VoidCallback onHold;
-  final void Function(int slot) onUseItem;
-  final bool finished;
-
-  static const double _sideW = 34;
-
-  @override
-  Widget build(BuildContext context) {
-    final controls = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-      child: Center(
-        child: TouchControls(
-          accent: accent,
-          compact: true,
-          axis: Axis.vertical,
-          rotateLocked: board.isRotateLocked,
-          onLeft: onLeft,
-          onRight: onRight,
-          onSoft: onSoft,
-          onHard: onHard,
-          onRotate: onRotate,
-        ),
-      ),
-    );
-
-    final playfield = Expanded(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(2, 2, 2, 2),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Row(
-                children: [
-                  Text(
-                    board.name,
-                    style: TextStyle(
-                      color: accent.withValues(alpha: 0.9),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 10,
-                    ),
-                  ),
-                  const Spacer(),
-                  ItemInventoryBar(
-                    board: board,
-                    accent: accent,
-                    onUse: onUseItem,
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _SideBox(
-                    width: _sideW,
-                    title: 'N',
-                    accent: accent,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final t in board.nextQueue.take(2))
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 1),
-                            child: MiniPiece(type: t, size: 20),
-                          ),
-                        const SizedBox(height: 4),
-                        BoardScoreLabel(score: board.score, accent: accent),
-                        if (board.hasDoubleActive)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              '×2',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                color: accent.withValues(alpha: 0.9),
-                              ),
-                            ),
-                          ),
-                        if (board.pierceArmed)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 1),
-                            child: Icon(
-                              Icons.north_east,
-                              size: 11,
-                              color: accent.withValues(alpha: 0.85),
-                            ),
-                          ),
-                        if (board.shieldCharges > 0)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 1),
-                            child: Text(
-                              '盾${board.shieldCharges}',
-                              style: TextStyle(
-                                fontSize: 8,
-                                color: Colors.white.withValues(alpha: 0.55),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final maxW = constraints.maxWidth;
-                        final maxH = constraints.maxHeight;
-                        final byHeight =
-                            maxH * PlayerBoard.cols / PlayerBoard.rows;
-                        final boardW = maxW < byHeight ? maxW : byHeight;
-                        return Center(
-                          child: SizedBox(
-                            width: boardW,
-                            height:
-                                boardW * PlayerBoard.rows / PlayerBoard.cols,
-                            child: Stack(
-                              children: [
-                                Positioned.fill(
-                                  child: BoardView(
-                                    board: board,
-                                    accent: accent,
-                                    dimmed: finished && board.toppedOut,
-                                  ),
-                                ),
-                                if (board.itemFeedback != null &&
-                                    board.itemFeedback!.overflowScore > 0)
-                                  Positioned(
-                                    right: 4,
-                                    top: 4,
-                                    child: Text(
-                                      '+${board.itemFeedback!.overflowScore}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        color: accent,
-                                        shadows: const [
-                                          Shadow(
-                                            color: Colors.black87,
-                                            blurRadius: 3,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  _SideBox(
-                    width: _sideW,
-                    title: 'H',
-                    accent: accent,
-                    onTap: onHold,
-                    child: MiniPiece(type: board.hold, size: 24),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    return Row(
-      children: controlsOnStart
-          ? [controls, playfield]
-          : [playfield, controls],
-    );
-  }
-}
-
-class _ItemTipBanner extends StatelessWidget {
-  const _ItemTipBanner({required this.onDismiss});
-
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (_) => onDismiss(),
-      child: Material(
-        color: const Color(0xEE152033),
-        borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            children: [
-              Icon(
-                Icons.lightbulb_outline,
-                size: 16,
-                color: Colors.white.withValues(alpha: 0.7),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '消行得道具，点按使用',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white.withValues(alpha: 0.9),
-                  ),
-                ),
-              ),
-              Text(
-                '知道了',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.white.withValues(alpha: 0.55),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1143,15 +696,9 @@ class _ResultOverlay extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 22),
-                  FilledButton(
-                    onPressed: onRematch,
-                    child: const Text('再来一局'),
-                  ),
+                  FilledButton(onPressed: onRematch, child: const Text('再来一局')),
                   const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: onHome,
-                    child: const Text('返回首页'),
-                  ),
+                  TextButton(onPressed: onHome, child: const Text('返回首页')),
                 ],
               ),
             ),

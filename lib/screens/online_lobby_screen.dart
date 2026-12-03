@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../audio/game_sfx.dart';
+import '../online/deep_link.dart';
 import '../online/online_session.dart';
 import '../online/room_code.dart';
+import '../widgets/game_icon.dart';
 import 'online_battle_screen.dart';
 
 enum _LobbyMode { choose, create, join }
@@ -58,12 +62,10 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
   }
 
   Future<void> _openBattle() async {
-    await GameSfx.unlock();
     if (!mounted) return;
+    unawaited(GameSfx.unlock());
     await Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => OnlineBattleScreen(session: _session),
-      ),
+      MaterialPageRoute(builder: (_) => OnlineBattleScreen(session: _session)),
     );
   }
 
@@ -114,38 +116,44 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
     }
   }
 
-  String _shareLink(String code) {
-    final base = Uri.base;
-    // Web/share builds always have an origin; offline/desktop fallback is local.
-    final origin = base.origin.isEmpty ? 'http://127.0.0.1' : base.origin;
-    final path = base.path.endsWith('/') ? base.path : '${base.path}/';
-    // Web build deep link: ?room=code (also hash for older hosts).
-    return Uri.parse('$origin$path').replace(
-      queryParameters: {'room': code},
-      fragment: 'r/$code',
-    ).toString();
-  }
-
   Future<void> _share() async {
     final code = _session.roomCode;
     if (code == null) return;
-    final link = _shareLink(code);
-    await SharePlus.instance.share(
-      ShareParams(
-        text: '来「方块对战」联机 1v1！房间号 $code\n$link',
-        subject: '方块对战房间 $code',
-      ),
-    );
+    final link = roomInviteUri(Uri.base, code);
+    try {
+      await SharePlus.instance.share(
+        ShareParams(uri: link, mailToFallbackEnabled: false),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      await _copyText(link.toString(), '房间链接已复制');
+    }
+  }
+
+  Future<void> _copyLink() async {
+    final code = _session.roomCode;
+    if (code == null) return;
+    await _copyText(roomInviteUri(Uri.base, code).toString(), '房间链接已复制');
   }
 
   Future<void> _copyCode() async {
     final code = _session.roomCode;
     if (code == null) return;
-    await Clipboard.setData(ClipboardData(text: code));
+    await _copyText(code, '房间号已复制');
+  }
+
+  Future<void> _copyText(String text, String successMessage) async {
+    String message;
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      message = successMessage;
+    } catch (_) {
+      message = '复制失败，请检查剪贴板权限';
+    }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('房间号已复制')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -166,6 +174,8 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: Navigator.canPop(context) ? const GameBackButton() : null,
         title: const Text('联机对战'),
         backgroundColor: Colors.transparent,
       ),
@@ -241,13 +251,17 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
                           runSpacing: 8,
                           alignment: WrapAlignment.center,
                           children: [
-                            FilledButton.tonal(
-                              onPressed: _copyCode,
-                              child: const Text('复制房间号'),
-                            ),
                             FilledButton(
+                              onPressed: _copyLink,
+                              child: const Text('复制链接'),
+                            ),
+                            FilledButton.tonal(
                               onPressed: _share,
                               child: const Text('分享链接'),
+                            ),
+                            TextButton(
+                              onPressed: _copyCode,
+                              child: const Text('复制房间号'),
                             ),
                           ],
                         ),

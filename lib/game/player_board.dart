@@ -11,7 +11,7 @@ class Cell {
 
 class PlayerBoard {
   PlayerBoard({this.name = '玩家', ItemDropBag? itemBag})
-      : itemBag = itemBag ?? ItemDropBag() {
+    : itemBag = itemBag ?? ItemDropBag() {
     _spawn();
   }
 
@@ -21,8 +21,10 @@ class PlayerBoard {
   final String name;
   final ItemDropBag itemBag;
 
-  final List<List<Cell?>> grid =
-      List.generate(rows, (_) => List<Cell?>.filled(cols, null));
+  final List<List<Cell?>> grid = List.generate(
+    rows,
+    (_) => List<Cell?>.filled(cols, null),
+  );
 
   final SevenBag _bag = SevenBag();
   final ItemInventory inventory = ItemInventory();
@@ -58,6 +60,8 @@ class PlayerBoard {
 
   ItemFeedback? itemFeedback;
   int _itemFeedbackSeq = 0;
+  final itemEffects = <ItemEffect>[];
+  int _itemEffectSeq = 0;
 
   List<PieceType> get nextQueue => _bag.peek(5);
 
@@ -90,6 +94,7 @@ class PlayerBoard {
     _lockDelayTicks = 0;
     clearBurst = null;
     itemFeedback = null;
+    itemEffects.clear();
     shieldCharges = 0;
     pierceArmed = false;
     doubleUntil = null;
@@ -122,13 +127,17 @@ class PlayerBoard {
     return true;
   }
 
+  bool canMove(int dRow, int dCol) {
+    final piece = active;
+    return piece != null &&
+        !toppedOut &&
+        _fits(piece, activeRow + dRow, activeCol + dCol);
+  }
+
   bool move(int dRow, int dCol) {
-    if (active == null || toppedOut) return false;
-    final nr = activeRow + dRow;
-    final nc = activeCol + dCol;
-    if (!_fits(active!, nr, nc)) return false;
-    activeRow = nr;
-    activeCol = nc;
+    if (!canMove(dRow, dCol)) return false;
+    activeRow += dRow;
+    activeCol += dCol;
     if (dRow != 0 || dCol != 0) _lockDelayTicks = 0;
     return true;
   }
@@ -187,6 +196,11 @@ class PlayerBoard {
   /// Returns attack lines to send (after cancel vs pending, before opponent shield).
   LockResult lockPiece() {
     if (active == null || toppedOut) return const LockResult();
+    if (active!.cells.any((cell) => activeRow + cell.$1 < 0)) {
+      toppedOut = true;
+      active = null;
+      return const LockResult(locked: true);
+    }
     for (final (dr, dc) in active!.cells) {
       final r = activeRow + dr;
       final c = activeCol + dc;
@@ -297,12 +311,9 @@ class PlayerBoard {
       for (var c = 0; c < cols; c++) {
         final cell = grid[r][c];
         if (cell == null) continue;
-        out.add(ClearedCell(
-          row: r,
-          col: c,
-          type: cell.type,
-          garbage: cell.garbage,
-        ));
+        out.add(
+          ClearedCell(row: r, col: c, type: cell.type, garbage: cell.garbage),
+        );
       }
     }
     return out;
@@ -373,6 +384,8 @@ class PlayerBoard {
     }
     if (remaining > 0) {
       _injectGarbage(remaining);
+      // The falling piece rises with the stack on an instant item hit.
+      if (active != null) activeRow -= remaining;
     }
     return remaining;
   }
@@ -409,6 +422,40 @@ class PlayerBoard {
 
   void applyLockKey() {
     lockRotateUntil = DateTime.now().add(lockKeyDuration);
+  }
+
+  void showItemEffect(ItemType item, ItemEffectKind kind) {
+    final now = DateTime.now();
+    itemEffects.removeWhere((effect) => !effect.endsAt.isAfter(now));
+    // Keep the newest cues when both players use items in quick succession.
+    if (itemEffects.length >= 3) itemEffects.removeAt(0);
+    itemEffects.add(
+      ItemEffect(
+        id: ++_itemEffectSeq,
+        item: item,
+        kind: kind,
+        endsAt: now.add(itemEffectDuration),
+      ),
+    );
+  }
+
+  bool expireTimedEffects(DateTime now) {
+    var changed = inventory.expireCooldown(now);
+    if (blindUntil case final expiry? when !expiry.isAfter(now)) {
+      blindUntil = null;
+      changed = true;
+    }
+    if (lockRotateUntil case final expiry? when !expiry.isAfter(now)) {
+      lockRotateUntil = null;
+      changed = true;
+    }
+    if (doubleUntil case final expiry? when !expiry.isAfter(now)) {
+      doubleUntil = null;
+      changed = true;
+    }
+    final count = itemEffects.length;
+    itemEffects.removeWhere((effect) => !effect.endsAt.isAfter(now));
+    return changed || itemEffects.length != count;
   }
 
   /// Consume pierce flag after a successful outgoing attack batch.
@@ -470,17 +517,19 @@ class PlayerBoard {
     this.pierceArmed = pierceArmed;
 
     for (var i = 0; i < this.inventory.slots.length; i++) {
-      this.inventory.slots[i] =
-          i < inventory.length ? inventory[i] : null;
+      this.inventory.slots[i] = i < inventory.length ? inventory[i] : null;
     }
 
     final now = DateTime.now();
-    doubleUntil =
-        doubleMs != null && doubleMs > 0 ? now.add(Duration(milliseconds: doubleMs)) : null;
-    blindUntil =
-        blindMs != null && blindMs > 0 ? now.add(Duration(milliseconds: blindMs)) : null;
-    lockRotateUntil =
-        lockMs != null && lockMs > 0 ? now.add(Duration(milliseconds: lockMs)) : null;
+    doubleUntil = doubleMs != null && doubleMs > 0
+        ? now.add(Duration(milliseconds: doubleMs))
+        : null;
+    blindUntil = blindMs != null && blindMs > 0
+        ? now.add(Duration(milliseconds: blindMs))
+        : null;
+    lockRotateUntil = lockMs != null && lockMs > 0
+        ? now.add(Duration(milliseconds: lockMs))
+        : null;
 
     if (active == null) {
       this.active = null;
@@ -517,19 +566,19 @@ class PlayerBoard {
           'L' => PieceType.l,
           _ => PieceType.i,
         };
-        cells.add(ClearedCell(
-          row: raw['r'] as int? ?? 0,
-          col: raw['c'] as int? ?? 0,
-          type: t,
-          garbage: raw['g'] as bool? ?? false,
-        ));
+        cells.add(
+          ClearedCell(
+            row: raw['r'] as int? ?? 0,
+            col: raw['c'] as int? ?? 0,
+            type: t,
+            garbage: raw['g'] as bool? ?? false,
+          ),
+        );
       }
       clearBurst = ClearBurst(
         id: burst['id'] as int? ?? 0,
         lines: burst['lines'] as int? ?? 1,
-        rows: [
-          for (final r in (burst['rows'] as List? ?? const [])) r as int,
-        ],
+        rows: [for (final r in (burst['rows'] as List? ?? const [])) r as int],
         cells: cells,
       );
     }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -34,21 +34,168 @@
 
   <title>方块对战</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    html { color-scheme: dark; }
+    #launcher {
+      position: fixed; inset: 0; z-index: 2; overflow: auto;
+      background: linear-gradient(135deg,#0a0f1c,#12263a,#0d1b2a);
+      color: #f2f6fa; font: 16px/1.5 system-ui,sans-serif;
+      display: grid; align-items: safe center; justify-items: center;
+    }
+    .menu { width: min(23rem, 86vw); padding: 3rem 0; text-align: center; }
+    .menu h1 { color: #79ded1; font-size: clamp(2.2rem,8vw,3rem); margin: 0; }
+    .menu p { color: #bac7d4; }
+    .modes { display: grid; gap: .75rem; max-width: 17rem; margin: 2rem auto 1rem; }
+    .modes a { padding: .8rem; border-radius: 2rem; background: #274351;
+      color: #ecf6f8; text-decoration: none; font-weight: 650; }
+    .modes a:first-child { background: #79ded1; color: #09241e; }
+    .menu a:focus-visible, .menu summary:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    #settings { position: absolute; top: max(1rem,env(safe-area-inset-top)); right: max(1rem,env(safe-area-inset-right)); color: #d1e1e8; }
+    .menu details { margin: 1.5rem auto 0; text-align: left; font-size: .9rem; color: #bac7d4; }
+    .menu summary { cursor: pointer; }
+    #status:empty { display: none; }
+  </style>
 </head>
 <body>
-  <!--
-    Load CanvasKit from the same origin (not gstatic CDN) so the game still
-    starts when Google CDN is blocked or slow.
-    https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <main id="launcher">
+    <div class="menu">
+      <h1>方块对战</h1>
+      <p>同屏双人 · 联机 1v1</p>
+      <nav class="modes" aria-label="对战模式">
+        <a href="#/local">同屏对战</a>
+        <a href="#/online">联机对战</a>
+      </nav>
+      <a id="settings" href="#/settings">设置</a>
+      <details>
+        <summary>操作说明</summary>
+        <p>竖屏上下对坐，横屏左右并排。对战中点旋转图标可切换布局。</p>
+        <p>电脑键盘：玩家 1 用 A、D、S、W、E、L，玩家 2 用方向键、右 Shift 和 3。</p>
+      </details>
+      <p id="status" role="status"></p>
+      <button id="retry" type="button" hidden>重新加载</button>
+    </div>
+  </main>
   <script>
-    {{flutter_js}}
-    {{flutter_build_config}}
-    _flutter.loader.load({
-      config: {
-        useLocalCanvasKit: true,
-      },
-    });
+    const launcher = document.getElementById('launcher');
+    const statusText = document.getElementById('status');
+    const retry = document.getElementById('retry');
+    const retryKey = 'startup_retry';
+    let loading = false;
+    let starting = false;
+    let reloading = false;
+    let errorMessage;
+    let canRetry;
+    let startupTimer;
+    let launchEngine;
+
+    function restartGame() {
+      if (reloading) return;
+      reloading = true;
+      const url = new URL(location.href);
+      url.searchParams.set(retryKey, Date.now().toString());
+      location.replace(url);
+    }
+    retry.onclick = restartGame;
+
+    function showLoadError() {
+      if (!hasGameDestination()) return;
+      if (canRetry && !new URLSearchParams(location.search).has(retryKey)) {
+        statusText.textContent = '游戏资源加载失败，正在重试…';
+        restartGame();
+        return;
+      }
+      statusText.textContent = errorMessage;
+      retry.hidden = false;
+    }
+
+    function reportLoadError(message, retryable = false) {
+      if (errorMessage) return;
+      errorMessage = message;
+      canRetry = retryable;
+      clearTimeout(startupTimer);
+      showLoadError();
+    }
+
+    function hasGameDestination() {
+      return new URLSearchParams(location.search).has('room') ||
+        !['', '#', '#/'].includes(location.hash);
+    }
+
+    function loadEngine() {
+      if (loading) return;
+      if (typeof WebAssembly === 'undefined') {
+        reportLoadError('当前浏览器不支持游戏引擎。');
+        return;
+      }
+      loading = true;
+      const script = document.createElement('script');
+      script.src = 'flutter_bootstrap.js?loader=2';
+      document.head.append(script);
+    }
+
+    function openGame() {
+      if (!hasGameDestination()) {
+        clearTimeout(startupTimer);
+        startupTimer = undefined;
+        statusText.textContent = '';
+        retry.hidden = true;
+        return;
+      }
+      if (errorMessage) {
+        showLoadError();
+        return;
+      }
+      statusText.textContent = '正在加载游戏…';
+      startupTimer ??= setTimeout(() =>
+        reportLoadError('游戏启动超时，请重新加载。', true), 45000);
+      loadEngine();
+      if (launchEngine) {
+        const launch = launchEngine;
+        launchEngine = undefined;
+        starting = true;
+        Promise.resolve().then(launch).catch((error) => {
+          reportLoadError('游戏启动失败，请重新加载。');
+          console.error(error);
+        });
+      }
+    }
+
+    function gameEngineReady(launch) {
+      launchEngine = launch;
+      openGame();
+    }
+
+    window.addEventListener('hashchange', openGame);
+    function onScriptError(event) {
+      if (event.target instanceof HTMLScriptElement ||
+          /\/(flutter_bootstrap|main\.dart)\.js(?:\?|$)/.test(event.filename || '')) {
+        reportLoadError('游戏脚本加载失败，请重新加载。', true);
+      }
+    }
+    function onEngineRejection() {
+      if (loading && !launchEngine && !starting) {
+        reportLoadError('游戏引擎下载失败，请重新加载。', true);
+      }
+    }
+    window.addEventListener('error', onScriptError, true);
+    window.addEventListener('unhandledrejection', onEngineRejection);
+    window.addEventListener('flutter-first-frame', () => {
+      clearTimeout(startupTimer);
+      launcher.remove();
+      window.removeEventListener('hashchange', openGame);
+      window.removeEventListener('error', onScriptError, true);
+      window.removeEventListener('unhandledrejection', onEngineRejection);
+      const url = new URL(location.href);
+      if (url.searchParams.has(retryKey)) {
+        url.searchParams.delete(retryKey);
+        history.replaceState(history.state, '', url);
+      }
+    }, {once: true});
+    openGame();
+    if (!navigator.connection?.saveData) {
+      // Let the HTML menu paint before compiling the game in the background.
+      requestAnimationFrame(() => setTimeout(loadEngine, 0));
+    }
   </script>
 </body>
 </html>

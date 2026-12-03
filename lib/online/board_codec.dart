@@ -72,7 +72,7 @@ Map<String, dynamic> encodeBoard(PlayerBoard b) {
     'name': b.name,
     'grid': grid.toString(),
     'active': active,
-        'hold': b.hold != null ? _pieceChars[b.hold!] : null,
+    'hold': b.hold != null ? _pieceChars[b.hold!] : null,
     'holdUsed': b.holdUsed,
     'next': [for (final p in b.nextQueue.take(5)) _pieceChars[p]],
     'score': b.score,
@@ -82,13 +82,22 @@ Map<String, dynamic> encodeBoard(PlayerBoard b) {
     'top': b.toppedOut,
     'shield': b.shieldCharges,
     'pierce': b.pierceArmed,
-    'inv': [
-      for (final s in b.inventory.slots) s?.name,
-    ],
+    'inv': [for (final s in b.inventory.slots) s?.name],
     'dblMs': remain(b.doubleUntil),
     'blindMs': remain(b.blindUntil),
     'lockMs': remain(b.lockRotateUntil),
     'burst': burstMap,
+    if (b.itemEffects.isNotEmpty)
+      'fx': [
+        for (final effect in b.itemEffects)
+          if (effect.endsAt.isAfter(now))
+            {
+              'id': effect.id,
+              'i': effect.item.name,
+              'k': effect.kind.name,
+              'ms': remain(effect.endsAt),
+            },
+      ],
   };
 }
 
@@ -127,8 +136,7 @@ void applyBoard(PlayerBoard b, Map<String, dynamic> m) {
     shieldCharges: m['shield'] as int? ?? 0,
     pierceArmed: m['pierce'] as bool? ?? false,
     inventory: [
-      for (final s in (m['inv'] as List? ?? const [null, null]))
-        _parseItem(s),
+      for (final s in (m['inv'] as List? ?? const [null, null])) _parseItem(s),
     ],
     doubleMs: m['dblMs'] as int?,
     blindMs: m['blindMs'] as int?,
@@ -136,6 +144,41 @@ void applyBoard(PlayerBoard b, Map<String, dynamic> m) {
     active: m['active'] as Map<String, dynamic>?,
     burst: m['burst'] as Map<String, dynamic>?,
   );
+
+  final previous = {for (final effect in b.itemEffects) effect.id: effect};
+  final now = DateTime.now();
+  final encoded = m['fx'];
+  b.itemEffects.clear();
+  if (encoded is! List) return;
+  for (final entry in encoded.take(3)) {
+    if (entry is! Map) continue;
+    final id = entry['id'];
+    final ms = entry['ms'];
+    final item = _parseItem(entry['i']);
+    final kind = switch (entry['k']) {
+      'cast' => ItemEffectKind.cast,
+      'hit' => ItemEffectKind.hit,
+      'blocked' => ItemEffectKind.blocked,
+      _ => null,
+    };
+    if (id is! int || ms is! int || ms <= 0 || item == null || kind == null) {
+      continue;
+    }
+    // Repeated snapshots reuse the original deadline and animation identity.
+    final effect =
+        previous[id] ??
+        ItemEffect(
+          id: id,
+          item: item,
+          kind: kind,
+          endsAt: now.add(
+            Duration(
+              milliseconds: ms.clamp(0, itemEffectDuration.inMilliseconds),
+            ),
+          ),
+        );
+    b.itemEffects.add(effect);
+  }
 }
 
 PieceType? _parsePiece(dynamic v) {

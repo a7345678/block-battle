@@ -1,12 +1,49 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tetris_battle/audio/game_sfx.dart';
 import 'package:tetris_battle/game/items.dart';
 import 'package:tetris_battle/game/player_board.dart';
 import 'package:tetris_battle/game/tetromino.dart';
 import 'package:tetris_battle/online/board_codec.dart';
 import 'package:tetris_battle/online/deep_link.dart';
+import 'package:tetris_battle/online/online_battle_controller.dart';
+import 'package:tetris_battle/online/online_session.dart';
 import 'package:tetris_battle/online/room_code.dart';
 
 void main() {
+  test(
+    'guest item input makes the host and guest see both item cues',
+    () async {
+      final soundWasEnabled = GameSfx.enabled;
+      GameSfx.enabled = false;
+      final hostLink = _MemoryRoom(OnlineRole.host);
+      final guestLink = _MemoryRoom(OnlineRole.guest);
+      hostLink.peer = guestLink;
+      guestLink.peer = hostLink;
+      final guest = OnlineBattleController(session: guestLink);
+      final host = OnlineBattleController(session: hostLink);
+      addTearDown(() {
+        host.dispose();
+        guest.dispose();
+        hostLink.dispose();
+        guestLink.dispose();
+        GameSfx.enabled = soundWasEnabled;
+      });
+      host.remoteBoard.inventory.tryAdd(ItemType.lockKey);
+      host.localLeft();
+      await Future<void>.delayed(Duration.zero);
+      expect(guest.localBoard.inventory.slots[0], ItemType.lockKey);
+
+      guest.localUseItem(0);
+      await Future<void>.delayed(Duration.zero);
+      expect(host.localBoard.isRotateLocked, isTrue);
+      expect(guest.remoteBoard.isRotateLocked, isTrue);
+      expect(guest.localBoard.itemEffects.single.kind, ItemEffectKind.cast);
+      expect(guest.remoteBoard.itemEffects.single.kind, ItemEffectKind.hit);
+    },
+  );
+
   group('RoomCode', () {
     test('generate + normalize roundtrip', () {
       final code = RoomCode.generate();
@@ -24,20 +61,47 @@ void main() {
   });
 
   group('deep link', () {
+    test('builds a clean invite for a subdirectory deployment', () {
+      const code = 'tbabcd23';
+      final link = roomInviteUri(
+        Uri.parse('https://x.test/tetris-battle/?startup_retry=123#/online'),
+        code,
+      );
+      expect(link.toString(), 'https://x.test/tetris-battle/?room=$code');
+      expect(roomCodeFromUri(link), code);
+    });
+
+    test('links point to the site directory from an explicit entry file', () {
+      final link = roomInviteUri(
+        Uri.parse('http://localhost:8080/tetris-battle/index.html'),
+        'tbabcd23',
+      );
+      expect(link.toString(), 'http://localhost:8080/tetris-battle/?room=tbabcd23');
+    });
+
     test('parses query and hash', () {
       final code = RoomCode.generate();
-      expect(
-        roomCodeFromUri(Uri.parse('https://x.test/?room=$code')),
-        code,
-      );
-      expect(
-        roomCodeFromUri(Uri.parse('https://x.test/#/r/$code')),
-        code,
-      );
+      expect(roomCodeFromUri(Uri.parse('https://x.test/?room=$code')), code);
+      expect(roomCodeFromUri(Uri.parse('https://x.test/#/r/$code')), code);
     });
   });
 
   group('board codec', () {
+    test('item cast and hit cues survive snapshots without restarting', () {
+      final host = PlayerBoard();
+      host.showItemEffect(ItemType.blind, ItemEffectKind.hit);
+      final snapshot = encodeBoard(host);
+      final guest = PlayerBoard();
+      applyBoard(guest, snapshot);
+      final first = guest.itemEffects.single;
+      expect(first.kind, ItemEffectKind.hit);
+      expect(first.item, ItemType.blind);
+      applyBoard(guest, snapshot);
+      expect(guest.itemEffects.single, same(first));
+      applyBoard(guest, Map.of(snapshot)..remove('fx'));
+      expect(guest.itemEffects, isEmpty);
+    });
+
     test('encode/apply preserves grid score items', () {
       final src = PlayerBoard(name: 'A');
       src.grid[19][0] = const Cell(PieceType.t);
@@ -67,4 +131,28 @@ void main() {
       expect(dst.activeCol, 4);
     });
   });
+}
+
+class _MemoryRoom extends OnlineSession {
+  _MemoryRoom(OnlineRole player) {
+    role = player;
+    status = SessionStatus.connected;
+  }
+
+  final _inbox = StreamController<Map<String, dynamic>>.broadcast();
+  late _MemoryRoom peer;
+
+  @override
+  Stream<Map<String, dynamic>> get messages => _inbox.stream;
+
+  @override
+  Future<void> send(Map<String, dynamic> message) async {
+    peer._inbox.add(message);
+  }
+
+  @override
+  void dispose() {
+    _inbox.close();
+    super.dispose();
+  }
 }

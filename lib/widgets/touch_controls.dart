@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// Edge pad matching the mobile prototype:
-/// ←  →  旋  软降  硬降
-///
-/// [axis] is horizontal under the board (portrait) or vertical on the outer
-/// edge (landscape side-by-side).
-///
-/// Uses [Listener] pointer-down (not GestureArena) so both players can press
-/// at the same time.
+import 'game_icon.dart';
+
+enum ControlGroup { all, movement, actions }
+
+/// Movement and action buttons can sit on opposite sides of a board.
+/// Each button listens for its own pointers so both players can act together.
 class TouchControls extends StatelessWidget {
   const TouchControls({
     super.key,
@@ -17,9 +15,10 @@ class TouchControls extends StatelessWidget {
     required this.onSoft,
     required this.onHard,
     required this.onRotate,
-    this.compact = false,
     this.rotateLocked = false,
-    this.axis = Axis.horizontal,
+    this.group = ControlGroup.all,
+    this.buttonSize = const Size.square(54),
+    this.gap = 8,
   });
 
   final Color accent;
@@ -28,56 +27,65 @@ class TouchControls extends StatelessWidget {
   final VoidCallback onSoft;
   final VoidCallback onHard;
   final VoidCallback onRotate;
-  final bool compact;
   final bool rotateLocked;
-  final Axis axis;
+  final ControlGroup group;
+  final Size buttonSize;
+  final double gap;
 
   @override
   Widget build(BuildContext context) {
-    // Dense pads free board space on phone.
-    final gap = compact ? 3.0 : 8.0;
-    final size = compact
-        ? (axis == Axis.vertical ? 34.0 : 36.0)
-        : 54.0;
+    final direction = group == ControlGroup.actions
+        ? Axis.vertical
+        : Axis.horizontal;
     final buttons = <Widget>[
-      _PtrBtn(
-        icon: Icons.chevron_left,
-        accent: accent,
-        size: size,
-        onPress: onLeft,
-      ),
-      _PtrBtn(
-        icon: Icons.chevron_right,
-        accent: accent,
-        size: size,
-        onPress: onRight,
-      ),
-      _PtrBtn(
-        icon: Icons.rotate_right,
-        accent: rotateLocked ? Colors.white38 : accent,
-        size: size,
-        onPress: onRotate,
-        disabled: rotateLocked,
-      ),
-      _PtrBtn(
-        icon: Icons.keyboard_arrow_down,
-        accent: accent,
-        size: size,
-        onPress: onSoft,
-      ),
-      _PtrBtn(
-        icon: Icons.keyboard_double_arrow_down,
-        accent: accent,
-        size: size,
-        onPress: onHard,
-      ),
+      if (group != ControlGroup.actions)
+        _PtrBtn(
+          label: '左移',
+          icon: GameSymbol.left,
+          accent: accent,
+          size: buttonSize,
+          onPress: onLeft,
+        ),
+      if (group != ControlGroup.actions)
+        _PtrBtn(
+          label: '右移',
+          icon: GameSymbol.right,
+          accent: accent,
+          size: buttonSize,
+          onPress: onRight,
+        ),
+      if (group != ControlGroup.movement)
+        _PtrBtn(
+          label: '旋转',
+          icon: GameSymbol.rotate,
+          accent: rotateLocked ? Colors.white38 : accent,
+          size: buttonSize,
+          onPress: onRotate,
+          disabled: rotateLocked,
+        ),
+      if (group != ControlGroup.movement)
+        _PtrBtn(
+          label: '软降',
+          icon: GameSymbol.down,
+          accent: accent,
+          size: buttonSize,
+          onPress: onSoft,
+        ),
+      if (group != ControlGroup.movement)
+        _PtrBtn(
+          label: '硬降',
+          icon: GameSymbol.doubleDown,
+          accent: accent,
+          size: buttonSize,
+          onPress: onHard,
+        ),
     ];
 
     final spaced = <Widget>[];
     for (var i = 0; i < buttons.length; i++) {
       if (i > 0) {
         spaced.add(
-          axis == Axis.horizontal
+          direction == Axis.horizontal
               ? SizedBox(width: gap)
               : SizedBox(height: gap),
         );
@@ -85,16 +93,12 @@ class TouchControls extends StatelessWidget {
       spaced.add(buttons[i]);
     }
 
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        vertical: compact && axis == Axis.horizontal ? 1 : 0,
-        horizontal: compact && axis == Axis.vertical ? 1 : 0,
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: axis == Axis.horizontal
-            ? Row(mainAxisSize: MainAxisSize.min, children: spaced)
-            : Column(mainAxisSize: MainAxisSize.min, children: spaced),
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Flex(
+        direction: direction,
+        mainAxisSize: MainAxisSize.min,
+        children: spaced,
       ),
     );
   }
@@ -103,15 +107,17 @@ class TouchControls extends StatelessWidget {
 class _PtrBtn extends StatefulWidget {
   const _PtrBtn({
     required this.icon,
+    required this.label,
     required this.accent,
     required this.size,
     required this.onPress,
     this.disabled = false,
   });
 
-  final IconData icon;
+  final GameSymbol icon;
+  final String label;
   final Color accent;
-  final double size;
+  final Size size;
   final VoidCallback onPress;
   final bool disabled;
 
@@ -126,47 +132,71 @@ class _PtrBtnState extends State<_PtrBtn> {
   Widget build(BuildContext context) {
     final pressed = _activePointer != null;
     final disabled = widget.disabled;
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (event) {
-        if (disabled) return;
-        if (_activePointer != null) return;
-        _activePointer = event.pointer;
-        setState(() {});
-        widget.onPress();
-      },
-      onPointerUp: (event) {
-        if (event.pointer == _activePointer) {
-          _activePointer = null;
+    return Semantics(
+      button: true,
+      enabled: !disabled,
+      onTap: disabled ? null : widget.onPress,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) {
+          if (disabled) return;
+          if (_activePointer != null) return;
+          _activePointer = event.pointer;
           setState(() {});
-        }
-      },
-      onPointerCancel: (event) {
-        if (event.pointer == _activePointer) {
-          _activePointer = null;
-          setState(() {});
-        }
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 60),
-        width: widget.size,
-        height: widget.size,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(
-            alpha: disabled ? 0.04 : (pressed ? 0.22 : 0.08),
-          ),
-          borderRadius: BorderRadius.circular(widget.size > 40 ? 10 : 7),
-          border: Border.all(
-            color: widget.accent.withValues(
-              alpha: disabled ? 0.25 : (pressed ? 0.95 : 0.55),
+          widget.onPress();
+        },
+        onPointerUp: (event) {
+          if (event.pointer == _activePointer) {
+            _activePointer = null;
+            setState(() {});
+          }
+        },
+        onPointerCancel: (event) {
+          if (event.pointer == _activePointer) {
+            _activePointer = null;
+            setState(() {});
+          }
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 60),
+          width: widget.size.width,
+          height: widget.size.height,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(
+              alpha: disabled ? 0.04 : (pressed ? 0.22 : 0.08),
             ),
-            width: 1.1,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: widget.accent.withValues(
+                alpha: disabled ? 0.25 : (pressed ? 0.95 : 0.55),
+              ),
+              width: 1.1,
+            ),
           ),
-        ),
-        child: Icon(
-          widget.icon,
-          size: widget.size * 0.52,
-          color: Colors.white.withValues(alpha: disabled ? 0.28 : 0.92),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GameIcon(
+                    widget.icon,
+                    size: 28,
+                    color: Colors.white.withValues(alpha: disabled ? .28 : .92),
+                  ),
+                  Text(
+                    widget.label,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

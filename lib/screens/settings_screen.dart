@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../app.dart';
 import '../audio/game_sfx.dart';
+import '../widgets/game_icon.dart';
 import 'privacy_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -16,11 +17,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: Navigator.canPop(context) ? const GameBackButton() : null,
+        title: const Text('设置'),
+      ),
       body: ListView(
         children: [
           SwitchListTile(
-            secondary: const Icon(Icons.volume_up_outlined),
+            secondary: const GameIcon(GameSymbol.volume),
             title: const Text('音效'),
             subtitle: const Text('移动 / 旋转 / 消行 / 胜负提示音'),
             value: GameSfx.enabled,
@@ -40,7 +45,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: const Text('Bundle ID'),
             subtitle: Text(TetrisBattleApp.bundleId),
             trailing: IconButton(
-              icon: const Icon(Icons.copy_outlined),
+              icon: const GameIcon(GameSymbol.copy),
               onPressed: () async {
                 await Clipboard.setData(
                   const ClipboardData(text: TetrisBattleApp.bundleId),
@@ -63,7 +68,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const Divider(),
           ListTile(
-            leading: const Icon(Icons.privacy_tip_outlined),
+            leading: const GameIcon(GameSymbol.info),
             title: const Text('隐私说明'),
             subtitle: const Text(
               '不追踪；联机时经 PeerJS / STUN·TURN 建连。点此查看完整说明',
@@ -76,7 +81,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.link_outlined),
+            leading: const GameIcon(GameSymbol.link),
             title: const Text('隐私页链接'),
             subtitle: Text(TetrisBattleApp.privacyPolicyUrl),
             onTap: () async {

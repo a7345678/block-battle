@@ -14,6 +14,7 @@ dependencies:
   peerdart:
     path: packages/peerdart
   share_plus: ^13.3.1
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:
@@ -24,3 +25,12 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sfx/
+    - assets/fonts/Noto-LICENSE.txt
+    - assets/fonts/Roboto-LICENSE.txt
+  fonts:
+    - family: GameSans
+      fonts:
+        - asset: assets/fonts/GameSans.otf
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto.ttf

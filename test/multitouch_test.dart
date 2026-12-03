@@ -47,8 +47,7 @@ void main() {
       ),
     );
 
-    // Each pad has chevron_right as the 2nd button.
-    final rights = find.byIcon(Icons.chevron_right);
+    final rights = find.text('右移');
     expect(rights, findsNWidgets(2));
 
     final p2Right = tester.getCenter(rights.at(0));

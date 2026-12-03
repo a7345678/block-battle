@@ -118,6 +118,23 @@ const Duration lockKeyDuration = Duration(milliseconds: 2500);
 const int shieldMaxCharges = 3;
 const int garbageHammerLines = 2;
 const int sweepMaxRows = 2;
+const itemEffectDuration = Duration(milliseconds: 1050);
+
+enum ItemEffectKind { cast, hit, blocked }
+
+class ItemEffect {
+  const ItemEffect({
+    required this.id,
+    required this.item,
+    required this.kind,
+    required this.endsAt,
+  });
+
+  final int id;
+  final ItemType item;
+  final ItemEffectKind kind;
+  final DateTime endsAt;
+}
 
 /// Weighted item bag: common×2, rare×1; reshuffle when empty.
 class ItemDropBag {
@@ -196,6 +213,13 @@ class ItemInventory {
     final last = _lastUseAt;
     if (last == null) return true;
     return DateTime.now().difference(last) >= itemUseCooldown;
+  }
+
+  bool expireCooldown(DateTime now) {
+    final last = _lastUseAt;
+    if (last == null || now.difference(last) < itemUseCooldown) return false;
+    _lastUseAt = null;
+    return true;
   }
 
   /// Returns true if the item was stored; false if inventory was full.

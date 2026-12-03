@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
+import '../widgets/game_icon.dart';
 
 import '../app.dart';
 import '../audio/game_sfx.dart';
@@ -20,49 +24,28 @@ class HomeScreen extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF0A0F1C),
-              Color(0xFF12263A),
-              Color(0xFF0D1B2A),
-            ],
+            colors: [Color(0xFF0A0F1C), Color(0xFF12263A), Color(0xFF0D1B2A)],
           ),
         ),
         child: SafeArea(
           child: Stack(
             children: [
-              Positioned(
-                top: 8,
-                right: 8,
-                child: IconButton(
-                  tooltip: '设置',
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const SettingsScreen(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.settings_outlined),
-                ),
-              ),
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 520),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 52,
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
                           TetrisBattleApp.displayName,
                           textAlign: TextAlign.center,
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineLarge
-                              ?.copyWith(
-                                fontSize: 44,
-                                color: cs.primary,
-                              ),
+                          style: Theme.of(context).textTheme.headlineLarge
+                              ?.copyWith(fontSize: 44, color: cs.primary),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -81,9 +64,8 @@ class HomeScreen extends StatelessWidget {
                             backgroundColor: cs.primary,
                             foregroundColor: const Color(0xFF06201C),
                           ),
-                          onPressed: () async {
-                            await GameSfx.unlock();
-                            if (!context.mounted) return;
+                          onPressed: () {
+                            unawaited(GameSfx.unlock());
                             Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => const BattleScreen(),
@@ -124,7 +106,7 @@ class HomeScreen extends StatelessWidget {
                           color: cs.primary,
                           lines: const [
                             '上半屏：玩家 1（整区旋转 180°）+ 顶端触控',
-                            '下半屏：玩家 2 + 底端触控',
+                            '下半屏：玩家 2',
                           ],
                         ),
                         const SizedBox(height: 14),
@@ -132,8 +114,8 @@ class HomeScreen extends StatelessWidget {
                           title: '横屏（并列）',
                           color: const Color(0xFF7BDFF2),
                           lines: const [
-                            '左半屏：玩家 1 + 左侧触控',
-                            '右半屏：玩家 2 + 右侧触控',
+                            '左半屏玩家 1，右半屏玩家 2',
+                            '每块棋盘左侧移动，右侧旋转和降落',
                             '← → 旋 软降 硬降；点 HOLD 暂存；双手可同时按',
                           ],
                         ),
@@ -151,6 +133,19 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: IconButton(
+                  tooltip: '设置',
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                    );
+                  },
+                  icon: const GameIcon(GameSymbol.settings),
+                ),
+              ),
             ],
           ),
         ),
@@ -160,11 +155,7 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _Hint extends StatelessWidget {
-  const _Hint({
-    required this.title,
-    required this.color,
-    required this.lines,
-  });
+  const _Hint({required this.title, required this.color, required this.lines});
 
   final String title;
   final Color color;

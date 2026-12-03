@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'online/deep_link.dart';
+import 'screens/battle_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/settings_screen.dart';
 import 'screens/online_lobby_screen.dart';
 
 class TetrisBattleApp extends StatelessWidget {
@@ -44,6 +47,7 @@ class TetrisBattleApp extends StatelessWidget {
       theme: ThemeData(
         brightness: Brightness.dark,
         useMaterial3: true,
+        fontFamily: kIsWeb ? 'GameSans' : null,
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF2EC4B6),
           brightness: Brightness.dark,
@@ -57,6 +61,11 @@ class TetrisBattleApp extends StatelessWidget {
           ),
         ),
       ),
+      routes: {
+        '/local': (_) => const BattleScreen(),
+        '/online': (_) => const OnlineLobbyScreen(),
+        '/settings': (_) => const SettingsScreen(),
+      },
       home: room != null
           ? OnlineLobbyScreen(initialRoomCode: room)
           : const HomeScreen(),

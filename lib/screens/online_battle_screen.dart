@@ -6,8 +6,8 @@ import '../game/player_board.dart';
 import '../online/online_battle_controller.dart';
 import '../online/online_session.dart';
 import '../widgets/board_view.dart';
-import '../widgets/item_inventory.dart';
-import '../widgets/touch_controls.dart';
+import '../widgets/game_icon.dart';
+import '../widgets/player_battle_pane.dart';
 
 class OnlineBattleScreen extends StatefulWidget {
   const OnlineBattleScreen({super.key, required this.session});
@@ -49,7 +49,8 @@ class _OnlineBattleScreenState extends State<OnlineBattleScreen> {
       _ctrl.localLeft();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.keyD || key == LogicalKeyboardKey.arrowRight) {
+    if (key == LogicalKeyboardKey.keyD ||
+        key == LogicalKeyboardKey.arrowRight) {
       _ctrl.localRight();
       return KeyEventResult.handled;
     }
@@ -61,7 +62,8 @@ class _OnlineBattleScreenState extends State<OnlineBattleScreen> {
       _ctrl.localHard();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.keyE || key == LogicalKeyboardKey.shiftRight) {
+    if (key == LogicalKeyboardKey.keyE ||
+        key == LogicalKeyboardKey.shiftRight) {
       _ctrl.localRotate();
       return KeyEventResult.handled;
     }
@@ -96,15 +98,15 @@ class _OnlineBattleScreenState extends State<OnlineBattleScreen> {
         await widget.session.reconnect();
       } else {
         // Host: re-listen; peer still open with same room code.
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('房主请保持此页；请对手用同一房间号重连')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('房主请保持此页；请对手用同一房间号重连')));
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('重连失败: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('重连失败: $e')));
     }
   }
 
@@ -149,7 +151,7 @@ class _OnlineBattleScreenState extends State<OnlineBattleScreen> {
                         ),
                         Expanded(
                           flex: 5,
-                          child: _LocalPlayArea(
+                          child: PlayerBattlePane(
                             board: local,
                             accent: _localAccent,
                             finished: _ctrl.phase == BattlePhase.finished,
@@ -242,7 +244,7 @@ class _TopBar extends StatelessWidget {
             iconSize: 18,
             padding: EdgeInsets.zero,
             onPressed: onHome,
-            icon: const Icon(Icons.close),
+            icon: const GameIcon(GameSymbol.close),
           ),
           Text(
             room,
@@ -256,9 +258,7 @@ class _TopBar extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
-              color: ok
-                  ? const Color(0xFF1B4332)
-                  : const Color(0xFF4A1942),
+              color: ok ? const Color(0xFF1B4332) : const Color(0xFF4A1942),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
@@ -327,104 +327,6 @@ class _SpectateBoard extends StatelessWidget {
   }
 }
 
-class _LocalPlayArea extends StatelessWidget {
-  const _LocalPlayArea({
-    required this.board,
-    required this.accent,
-    required this.finished,
-    required this.onLeft,
-    required this.onRight,
-    required this.onSoft,
-    required this.onHard,
-    required this.onRotate,
-    required this.onHold,
-    required this.onUseItem,
-  });
-
-  final PlayerBoard board;
-  final Color accent;
-  final bool finished;
-  final VoidCallback onLeft;
-  final VoidCallback onRight;
-  final VoidCallback onSoft;
-  final VoidCallback onHard;
-  final VoidCallback onRotate;
-  final VoidCallback onHold;
-  final void Function(int) onUseItem;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 2, 4, 4),
-      child: Column(
-        children: [
-          Expanded(
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 40,
-                  child: Column(
-                    children: [
-                      Text('N', style: TextStyle(color: accent, fontSize: 10)),
-                      for (final t in board.nextQueue.take(2))
-                        MiniPiece(type: t, size: 22),
-                      const Spacer(),
-                      BoardScoreLabel(score: board.score, accent: accent),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, c) {
-                      final byH = c.maxHeight * PlayerBoard.cols / PlayerBoard.rows;
-                      final w = c.maxWidth < byH ? c.maxWidth : byH;
-                      return Center(
-                        child: SizedBox(
-                          width: w,
-                          height: w * PlayerBoard.rows / PlayerBoard.cols,
-                          child: BoardView(
-                            board: board,
-                            accent: accent,
-                            dimmed: finished && board.toppedOut,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                SizedBox(
-                  width: 40,
-                  child: Column(
-                    children: [
-                      Text('H', style: TextStyle(color: accent, fontSize: 10)),
-                      Listener(
-                        onPointerDown: (_) => onHold(),
-                        child: MiniPiece(type: board.hold, size: 26),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          ItemInventoryBar(board: board, accent: accent, onUse: onUseItem),
-          const SizedBox(height: 4),
-          TouchControls(
-            accent: accent,
-            compact: true,
-            rotateLocked: board.isRotateLocked,
-            onLeft: onLeft,
-            onRight: onRight,
-            onSoft: onSoft,
-            onHard: onHard,
-            onRotate: onRotate,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _ResultOverlay extends StatelessWidget {
   const _ResultOverlay({
     required this.winnerName,
@@ -465,10 +367,7 @@ class _ResultOverlay extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text('比分 $localScore : $remoteScore'),
                   const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: onRematch,
-                    child: const Text('再来一局'),
-                  ),
+                  FilledButton(onPressed: onRematch, child: const Text('再来一局')),
                   TextButton(onPressed: onHome, child: const Text('返回')),
                 ],
               ),

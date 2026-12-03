@@ -148,13 +148,22 @@ class OnlineBattleController extends ChangeNotifier {
 
   void _applySnapshot(Map<String, dynamic> msg) {
     final seq = msg['seq'] as int? ?? 0;
-    if (seq > 0 && seq < _snapSeq) return;
+    if (seq > 0 && seq <= _snapSeq) return;
     _snapSeq = seq;
 
     final p1 = msg['p1'];
     final p2 = msg['p2'];
+    final remoteCueId = guestViewP1.itemEffects.lastOrNull?.id ?? 0;
+    final localCueId = guestViewP2.itemEffects.lastOrNull?.id ?? 0;
     if (p1 is Map) applyBoard(guestViewP1, Map<String, dynamic>.from(p1));
     if (p2 is Map) applyBoard(guestViewP2, Map<String, dynamic>.from(p2));
+    final localCue = guestViewP2.itemEffects.lastOrNull;
+    final remoteCue = guestViewP1.itemEffects.lastOrNull;
+    if (localCue != null && localCue.id > localCueId) {
+      GameSfx.item(localCue.kind);
+    } else if (remoteCue != null && remoteCue.id > remoteCueId) {
+      GameSfx.item(remoteCue.kind);
+    }
 
     final phaseName = msg['phase'] as String? ?? 'playing';
     phase = BattlePhase.values.firstWhere(
@@ -171,6 +180,11 @@ class OnlineBattleController extends ChangeNotifier {
     if (isHost) {
       hostBattle?.p1Left();
     } else {
+      if (connected &&
+          phase == BattlePhase.playing &&
+          localBoard.canMove(0, -1)) {
+        GameSfx.move();
+      }
       session.send(msgInput(NetInput.left));
     }
   }
@@ -179,6 +193,11 @@ class OnlineBattleController extends ChangeNotifier {
     if (isHost) {
       hostBattle?.p1Right();
     } else {
+      if (connected &&
+          phase == BattlePhase.playing &&
+          localBoard.canMove(0, 1)) {
+        GameSfx.move(right: true);
+      }
       session.send(msgInput(NetInput.right));
     }
   }

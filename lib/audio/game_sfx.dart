@@ -1,73 +1,79 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+
+import '../game/items.dart';
+import 'web_game_audio.dart'
+    if (dart.library.js_interop) 'web_game_audio_browser.dart';
 
 /// Short game SFX. Unlocks on first user gesture (needed for mobile Web).
 class GameSfx {
   GameSfx._();
 
   static bool enabled = true;
-  static bool _ready = false;
-  static final Map<String, AudioPlayer> _players = {};
-
-  static const _assets = <String, String>{
-    'move': 'sfx/move.wav',
-    'rotate': 'sfx/rotate.wav',
-    'soft': 'sfx/soft.wav',
-    'hard': 'sfx/hard.wav',
-    'lock': 'sfx/lock.wav',
-    'clear1': 'sfx/clear1.wav',
-    'clear2': 'sfx/clear2.wav',
-    'clear3': 'sfx/clear3.wav',
-    'clear4': 'sfx/clear4.wav',
-    'attack': 'sfx/attack.wav',
-    'start': 'sfx/start.wav',
-    'win': 'sfx/win.wav',
-    'lose': 'sfx/lose.wav',
-  };
+  static final _players = <String, Future<AudioPlayer>>{};
 
   /// Call from a button tap so browsers allow audio.
   static Future<void> unlock() async {
-    if (_ready) return;
+    if (!enabled) return;
     try {
-      for (final entry in _assets.entries) {
-        final player = AudioPlayer();
-        await player.setPlayerMode(PlayerMode.lowLatency);
-        await player.setReleaseMode(ReleaseMode.stop);
-        await player.setSource(AssetSource(entry.value));
-        await player.setVolume(0.85);
-        _players[entry.key] = player;
+      if (kIsWeb) {
+        await WebGameAudio.unlock();
+      } else {
+        await _playerFor('move');
       }
-      // Warm the audio graph with a silent play/stop when possible.
-      final warm = _players['move'];
-      if (warm != null) {
-        await warm.setVolume(0.001);
-        await warm.resume();
-        await warm.stop();
-        await warm.setVolume(0.85);
-      }
-      _ready = true;
-    } catch (e, st) {
-      debugPrint('GameSfx.unlock failed: $e\n$st');
+    } catch (error) {
+      debugPrint('GameSfx.unlock: $error');
     }
   }
 
-  static Future<void> _play(String key, {double volume = 0.85}) async {
+  static Future<AudioPlayer> _playerFor(String key) {
+    return _players.putIfAbsent(key, () async {
+      final player = AudioPlayer();
+      try {
+        await player.setPlayerMode(PlayerMode.lowLatency);
+        await player.setReleaseMode(ReleaseMode.stop);
+        await player.setSource(AssetSource('sfx/$key.wav'));
+        return player;
+      } catch (_) {
+        _players.remove(key);
+        await player.dispose();
+        rethrow;
+      }
+    });
+  }
+
+  static Future<void> _play(
+    String key, {
+    double volume = 0.85,
+    bool? moveRight,
+  }) async {
     if (!enabled) return;
-    if (!_ready) {
-      await unlock();
-    }
-    final player = _players[key];
-    if (player == null) return;
     try {
+      if (kIsWeb) {
+        await WebGameAudio.play(
+          'sfx/$key.wav',
+          volume: volume,
+          moveRight: moveRight,
+        );
+        return;
+      }
+      final player = await _playerFor(key);
       await player.setVolume(volume);
       await player.seek(Duration.zero);
       await player.resume();
-    } catch (e) {
-      debugPrint('GameSfx.$key: $e');
+    } on TimeoutException {
+      // A browser can keep audio suspended until the player's next gesture.
+    } catch (error) {
+      debugPrint('GameSfx.$key: $error');
     }
   }
 
-  static void move() => _play('move', volume: 0.55);
+  static void move({bool right = false}) =>
+      _play(right ? 'move_right' : 'move', volume: .78, moveRight: right);
+
+  static void item(ItemEffectKind kind) => _play('item_${kind.name}');
   static void rotate() => _play('rotate', volume: 0.65);
   static void soft() => _play('soft', volume: 0.5);
   static void hard() => _play('hard', volume: 0.8);
@@ -85,10 +91,15 @@ class GameSfx {
   }
 
   static Future<void> dispose() async {
-    for (final p in _players.values) {
-      await p.dispose();
+    if (kIsWeb) {
+      await WebGameAudio.dispose();
+      return;
     }
+    final players = _players.values.toList();
     _players.clear();
-    _ready = false;
+    for (final future in players) {
+      final player = await future;
+      await player.dispose();
+    }
   }
 }

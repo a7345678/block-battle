@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app.dart';
+import '../widgets/game_icon.dart';
 
 /// In-app privacy disclosure (matches web/privacy.html).
 class PrivacyScreen extends StatelessWidget {
@@ -12,7 +13,11 @@ class PrivacyScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final url = TetrisBattleApp.privacyPolicyUrl;
     return Scaffold(
-      appBar: AppBar(title: const Text('隐私说明')),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: Navigator.canPop(context) ? const GameBackButton() : null,
+        title: const Text('隐私说明'),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
         children: [
@@ -51,7 +56,7 @@ class PrivacyScreen extends StatelessWidget {
           const SizedBox(height: 12),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.link_outlined),
+            leading: const GameIcon(GameSymbol.link),
             title: const Text('网页版隐私页'),
             subtitle: Text(url),
             onTap: () async {
