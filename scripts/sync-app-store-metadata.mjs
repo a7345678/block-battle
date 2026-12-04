@@ -76,10 +76,19 @@ export async function syncMetadata(request) {
   const { bundleId, platform, version, locale, appInfo, storeVersion, review } = metadata;
   const appFilters = new URLSearchParams({ 'filter[bundleId]': bundleId });
   const apps = await request('GET', `/v1/apps?${appFilters}`);
-  const app = exactlyOne(
-    apps.filter(({ attributes }) => attributes.bundleId === bundleId),
-    `app with Bundle ID ${bundleId}`,
-  );
+  const matchingApps = apps.filter(({ attributes }) => attributes.bundleId === bundleId);
+  if (matchingApps.length === 0) {
+    const previousBundleId = 'com.a7345678.tetrisbattle';
+    const previousFilters = new URLSearchParams({ 'filter[bundleId]': previousBundleId });
+    const nameFilters = new URLSearchParams({ 'filter[name]': appInfo.name });
+    const [previousApps, namedApps] = await Promise.all([
+      request('GET', `/v1/apps?${previousFilters}`),
+      request('GET', `/v1/apps?${nameFilters}`),
+    ]);
+    console.log(`App record with previous Bundle ID found: ${previousApps.some(({ attributes }) => attributes.bundleId === previousBundleId)}`);
+    console.log(`App record with matching name found: ${namedApps.some(({ attributes }) => attributes.name === appInfo.name)}`);
+  }
+  const app = exactlyOne(matchingApps, `app with Bundle ID ${bundleId}`);
 
   const initialVersions = [version, version.replace(/\.0$/, '')];
   const versionFilters = new URLSearchParams({
