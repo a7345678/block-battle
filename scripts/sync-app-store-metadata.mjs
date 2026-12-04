@@ -36,7 +36,9 @@ export function createClient(keyId, privateKey, send = fetch) {
     if (response.status === 404 && optional) return null;
     const body = await response.json();
     if (!response.ok) {
-      const errors = body.errors?.map(({ code, title }) => `${code}: ${title}`);
+      const errors = body.errors?.map(({ code, title, source }) => (
+        `${code} ${source?.pointer ?? ''}: ${title}`
+      ));
       throw new Error(`${method} ${path} returned ${response.status}. ${errors?.join(', ') ?? ''}`);
     }
     return body.data;
@@ -115,13 +117,16 @@ export async function syncMetadata(request) {
 
   const currentInfo = infoLocales.find(({ attributes }) => attributes.locale === locale);
   const currentVersion = versionLocales.find(({ attributes }) => attributes.locale === locale);
+  const primaryInfo = infoLocales.find(({ attributes }) => attributes.locale === app.attributes.primaryLocale);
+  const registeredName = currentInfo?.attributes.name ?? primaryInfo?.attributes.name ?? app.attributes.name;
+  const localizedInfo = { ...appInfo, name: registeredName ?? appInfo.name };
   const infoRelationship = {
     appInfo: { data: { type: 'appInfos', id: infoDraft.id } },
   };
   const versionRelationship = {
     appStoreVersion: { data: { type: 'appStoreVersions', id: versionDraft.id } },
   };
-  await saveFields(request, 'appInfoLocalizations', currentInfo, appInfo, infoRelationship, locale);
+  await saveFields(request, 'appInfoLocalizations', currentInfo, localizedInfo, infoRelationship, locale);
   await saveFields(request, 'appStoreVersionLocalizations', currentVersion, storeVersion, versionRelationship, locale);
   await saveFields(request, 'appStoreReviewDetails', reviewDetail, review, versionRelationship);
   console.log(`Saved and verified draft ${versionDraft.attributes.versionString} for Apple app ${app.id}.`);
