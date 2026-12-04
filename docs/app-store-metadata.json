@@ -3,6 +3,7 @@
   "platform": "IOS",
   "version": "1.0.0",
   "locale": "zh-Hans",
+  "alternateLocalizedName": "方块对战·双人对决",
   "appInfo": {
     "name": "方块对战",
     "subtitle": "同屏双人和好友联机",

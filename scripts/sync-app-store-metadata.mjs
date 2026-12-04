@@ -36,10 +36,14 @@ export function createClient(keyId, privateKey, send = fetch) {
     if (response.status === 404 && optional) return null;
     const body = await response.json();
     if (!response.ok) {
-      const errors = body.errors?.map(({ code, title, source }) => (
+      const apiErrors = body.errors ?? [];
+      const errors = apiErrors.map(({ code, title, source }) => (
         `${code} ${source?.pointer ?? ''}: ${title}`
       ));
-      throw new Error(`${method} ${path} returned ${response.status}. ${errors?.join(', ') ?? ''}`);
+      throw Object.assign(
+        new Error(`${method} ${path} returned ${response.status}. ${errors.join(', ')}`),
+        { apiErrors },
+      );
     }
     return body.data;
   };
@@ -75,7 +79,7 @@ async function saveFields(request, type, current, attributes, relationships, loc
 }
 
 export async function syncMetadata(request) {
-  const { bundleId, platform, version, locale, appInfo, storeVersion, review } = metadata;
+  const { bundleId, platform, version, locale, alternateLocalizedName, appInfo, storeVersion, review } = metadata;
   const appFilters = new URLSearchParams({ 'filter[bundleId]': bundleId });
   const apps = await request('GET', `/v1/apps?${appFilters}`);
   const matchingApps = apps.filter(({ attributes }) => attributes.bundleId === bundleId);
@@ -126,7 +130,19 @@ export async function syncMetadata(request) {
   const versionRelationship = {
     appStoreVersion: { data: { type: 'appStoreVersions', id: versionDraft.id } },
   };
-  await saveFields(request, 'appInfoLocalizations', currentInfo, localizedInfo, infoRelationship, locale);
+  try {
+    await saveFields(request, 'appInfoLocalizations', currentInfo, localizedInfo, infoRelationship, locale);
+  } catch (error) {
+    const duplicateName = error.apiErrors?.some(({ code, source }) => (
+      code === 'ENTITY_ERROR.ATTRIBUTE.INVALID.DUPLICATE.DIFFERENT_ACCOUNT' &&
+      source?.pointer === '/data/attributes/name'
+    ));
+    if (currentInfo || !duplicateName || localizedInfo.name === alternateLocalizedName) throw error;
+
+    const alternateInfo = { ...localizedInfo, name: alternateLocalizedName };
+    await saveFields(request, 'appInfoLocalizations', null, alternateInfo, infoRelationship, locale);
+    console.log(`Apple verified the alternate localized name ${alternateLocalizedName}.`);
+  }
   await saveFields(request, 'appStoreVersionLocalizations', currentVersion, storeVersion, versionRelationship, locale);
   await saveFields(request, 'appStoreReviewDetails', reviewDetail, review, versionRelationship);
   console.log(`Saved and verified draft ${versionDraft.attributes.versionString} for Apple app ${app.id}.`);

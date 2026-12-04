@@ -29,7 +29,9 @@
 
 ## 自动填写草稿
 
-[自动填写资料](app-store-metadata.json)用于同步简体中文名称、副标题、商店介绍、关键词、隐私政策链接和审核备注。在 App Store Connect 的个人资料生成 Individual API Key，然后将 Key ID 和 `.p8` 文件全文添加到仓库的 Actions Secrets，名称分别为 `APP_STORE_CONNECT_KEY_ID` 和 `APP_STORE_CONNECT_PRIVATE_KEY`。
+[自动填写资料](app-store-metadata.json)用于同步简体中文名称、副标题、商店介绍、关键词、隐私政策链接和审核备注。如果苹果报告简体中文名称已被其他账号使用，新建的简体中文本地化会尝试使用「方块对战·双人对决」。
+
+在 App Store Connect 的个人资料生成 Individual API Key，然后将 Key ID 和 `.p8` 文件全文添加到仓库的 Actions Secrets，名称分别为 `APP_STORE_CONNECT_KEY_ID` 和 `APP_STORE_CONNECT_PRIVATE_KEY`。
 
 准备好现有的 iOS 应用记录及其首发草稿后，从 `codex/app-store-metadata` 推送到 `codex/app-store-metadata-run/` 下的新分支，即可触发 **App Store draft metadata**。运行日志会显示 Apple 确认的草稿字段。客服联系方式、截图、价格、地区和审核提交在 App Store Connect 中完成。
 
