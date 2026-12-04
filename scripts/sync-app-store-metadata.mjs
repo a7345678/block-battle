@@ -113,14 +113,12 @@ export async function syncMetadata(request) {
     (attributes.state ?? attributes.appStoreState) === 'PREPARE_FOR_SUBMISSION'
   )), 'editable App Information draft');
 
-  const [infoLocales, versionLocales, reviewDetail] = await Promise.all([
+  const [infoLocales, reviewDetail] = await Promise.all([
     request('GET', `/v1/appInfos/${infoDraft.id}/appInfoLocalizations?limit=200`),
-    request('GET', `/v1/appStoreVersions/${versionDraft.id}/appStoreVersionLocalizations?limit=200`),
     request('GET', `/v1/appStoreVersions/${versionDraft.id}/appStoreReviewDetail`, undefined, { optional: true }),
   ]);
 
   const currentInfo = infoLocales.find(({ attributes }) => attributes.locale === locale);
-  const currentVersion = versionLocales.find(({ attributes }) => attributes.locale === locale);
   const primaryInfo = infoLocales.find(({ attributes }) => attributes.locale === app.attributes.primaryLocale);
   const registeredName = currentInfo?.attributes.name ?? primaryInfo?.attributes.name ?? app.attributes.name;
   const localizedInfo = { ...appInfo, name: registeredName ?? appInfo.name };
@@ -143,6 +141,10 @@ export async function syncMetadata(request) {
     await saveFields(request, 'appInfoLocalizations', null, alternateInfo, infoRelationship, locale);
     console.log(`Apple verified the alternate localized name ${alternateLocalizedName}.`);
   }
+
+  // Adding an App Information language can also create its version localization.
+  const versionLocales = await request('GET', `/v1/appStoreVersions/${versionDraft.id}/appStoreVersionLocalizations?limit=200`);
+  const currentVersion = versionLocales.find(({ attributes }) => attributes.locale === locale);
   await saveFields(request, 'appStoreVersionLocalizations', currentVersion, storeVersion, versionRelationship, locale);
   await saveFields(request, 'appStoreReviewDetails', reviewDetail, review, versionRelationship);
   console.log(`Saved and verified draft ${versionDraft.attributes.versionString} for Apple app ${app.id}.`);
