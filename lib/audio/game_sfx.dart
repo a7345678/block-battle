@@ -83,7 +83,7 @@ class GameSfx {
   static void win() => _play('win', volume: 0.95);
   static void lose() => _play('lose', volume: 0.9);
 
-  /// Distinct SFX tiers: clear1 / clear2 / clear3 / clear4 (Tetris).
+  /// Distinct SFX tiers: clear1 / clear2 / clear3 / clear4 (four-line clear).
   static void clear(int lines) {
     final n = lines.clamp(1, 4);
     const vols = <int, double>{1: 0.78, 2: 0.88, 3: 0.96, 4: 1.0};

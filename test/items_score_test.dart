@@ -1,11 +1,11 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tetris_battle/audio/game_sfx.dart';
-import 'package:tetris_battle/game/battle_controller.dart';
-import 'package:tetris_battle/game/items.dart';
-import 'package:tetris_battle/game/player_board.dart';
-import 'package:tetris_battle/game/tetromino.dart';
+import 'package:block_battle/audio/game_sfx.dart';
+import 'package:block_battle/game/battle_controller.dart';
+import 'package:block_battle/game/items.dart';
+import 'package:block_battle/game/player_board.dart';
+import 'package:block_battle/game/tetromino.dart';
 
 void main() {
   test('clear base scores match design 100/300/500/800', () {

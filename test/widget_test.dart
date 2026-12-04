@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tetris_battle/app.dart';
-import 'package:tetris_battle/game/bag.dart';
-import 'package:tetris_battle/game/items.dart';
-import 'package:tetris_battle/game/player_board.dart';
-import 'package:tetris_battle/game/tetromino.dart';
-import 'package:tetris_battle/screens/battle_screen.dart';
-import 'package:tetris_battle/widgets/board_view.dart';
-import 'package:tetris_battle/widgets/item_inventory.dart';
+import 'package:block_battle/app.dart';
+import 'package:block_battle/game/bag.dart';
+import 'package:block_battle/game/items.dart';
+import 'package:block_battle/game/player_board.dart';
+import 'package:block_battle/game/tetromino.dart';
+import 'package:block_battle/screens/battle_screen.dart';
+import 'package:block_battle/widgets/board_view.dart';
+import 'package:block_battle/widgets/item_inventory.dart';
 
 void main() {
   testWidgets('首页显示应用名与同屏/联机入口', (tester) async {
-    await tester.pumpWidget(const TetrisBattleApp());
+    await tester.pumpWidget(const BlockBattleApp());
     expect(find.text('方块对战'), findsOneWidget);
     expect(find.text('同屏对战'), findsOneWidget);
     expect(find.text('联机对战'), findsOneWidget);
@@ -165,7 +165,7 @@ void main() {
   });
 
   test('隐私链接不再使用 example.com 占位', () {
-    expect(TetrisBattleApp.privacyPolicyUrl.contains('example.com'), isFalse);
+    expect(BlockBattleApp.privacyPolicyUrl.contains('example.com'), isFalse);
   });
 
   test('7-bag 每袋含全部七种', () {

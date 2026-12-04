@@ -39,16 +39,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           ListTile(
             title: const Text('应用名称'),
-            subtitle: Text(TetrisBattleApp.displayName),
+            subtitle: Text(BlockBattleApp.displayName),
           ),
           ListTile(
             title: const Text('Bundle ID'),
-            subtitle: Text(TetrisBattleApp.bundleId),
+            subtitle: Text(BlockBattleApp.bundleId),
             trailing: IconButton(
               icon: const GameIcon(GameSymbol.copy),
               onPressed: () async {
                 await Clipboard.setData(
-                  ClipboardData(text: TetrisBattleApp.bundleId),
+                  const ClipboardData(text: BlockBattleApp.bundleId),
                 );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -83,10 +83,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             leading: const GameIcon(GameSymbol.link),
             title: const Text('隐私页链接'),
-            subtitle: Text(TetrisBattleApp.privacyPolicyUrl),
+            subtitle: Text(BlockBattleApp.privacyPolicyUrl),
             onTap: () async {
               await Clipboard.setData(
-                ClipboardData(text: TetrisBattleApp.privacyPolicyUrl),
+                ClipboardData(text: BlockBattleApp.privacyPolicyUrl),
               );
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(

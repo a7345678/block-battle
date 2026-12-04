@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = tetris_battle
+PRODUCT_NAME = block_battle
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.a7345678.tetrisbattle
+PRODUCT_BUNDLE_IDENTIFIER = com.a7345678.blockbattle
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.a7345678. All rights reserved.

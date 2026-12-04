@@ -1,6 +1,6 @@
-# 方块对战（俄罗斯方块对战）
+# 方块对战
 
-Flutter iOS-ready **同屏双人 + WebRTC 联机 1v1**：经典俄罗斯方块 + 消行攻击与道具。面向手机竖屏对坐 + 真·多指触控；桌面 / Web 可用键盘；联机可分享短房间链接。
+Flutter iOS-ready **同屏双人 + WebRTC 联机 1v1**：方块消行 + 对战攻击与道具。面向手机竖屏对坐 + 真·多指触控；桌面 / Web 可用键盘；联机可分享短房间链接。
 
 | | |
 | --- | --- |
@@ -8,9 +8,6 @@ Flutter iOS-ready **同屏双人 + WebRTC 联机 1v1**：经典俄罗斯方块 +
 | **iOS Bundle ID** | `com.a7345678.blockbattle` |
 | **iOS** | 16.0+ |
 | **模式** | 同设备双人 · **联机 1v1（WebRTC DataChannel）** |
-| **本地路径** | `/agent/repos/tetris-battle` |
-
-设计说明：[`docs/webrtc-online-design.md`](https://github.com/a7345678/tetris-battle)（仓库外 Project 文档）/ 本 PR 同步实现。
 
 ## 布局（竖屏 · 对坐 · 同屏）
 
