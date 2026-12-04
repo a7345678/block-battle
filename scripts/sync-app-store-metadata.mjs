@@ -120,8 +120,12 @@ export async function syncMetadata(request) {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const { APP_STORE_CONNECT_KEY_ID: keyId, APP_STORE_CONNECT_PRIVATE_KEY: privateKey } = process.env;
-    if (!keyId || !privateKey) throw new Error('App Store Connect key ID and private key are required.');
+    const secretNames = ['APP_STORE_CONNECT_KEY_ID', 'APP_STORE_CONNECT_PRIVATE_KEY'];
+    const missingSecrets = secretNames.filter((name) => !process.env[name]);
+    if (missingSecrets.length > 0) {
+      throw new Error(`Missing GitHub Actions secrets ${missingSecrets.join(', ')}.`);
+    }
+    const [keyId, privateKey] = secretNames.map((name) => process.env[name]);
     await syncMetadata(createClient(keyId, privateKey));
   } catch (error) {
     console.error(error.message);
