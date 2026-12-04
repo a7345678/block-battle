@@ -7,11 +7,11 @@ import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/online_lobby_screen.dart';
 
-class TetrisBattleApp extends StatelessWidget {
-  const TetrisBattleApp({super.key, this.initialRoomCode});
+class BlockBattleApp extends StatelessWidget {
+  const BlockBattleApp({super.key, this.initialRoomCode});
 
   static const String displayName = '方块对战';
-  static const String bundleId = 'com.a7345678.tetrisbattle';
+  static const String bundleId = 'com.a7345678.blockbattle';
 
   /// Same-origin privacy page on web and the published policy on native.
   static String get privacyPolicyUrl {

@@ -1,5 +1,5 @@
-name: tetris_battle
-description: "俄罗斯方块对战 — 单机同屏双人对战"
+name: block_battle
+description: "方块对战 — 同屏双人和好友联机"
 publish_to: "none"
 version: 1.0.0+1
 

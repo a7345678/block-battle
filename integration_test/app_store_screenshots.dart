@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:tetris_battle/main.dart' as game;
-import 'package:tetris_battle/widgets/board_view.dart';
+import 'package:block_battle/main.dart' as game;
+import 'package:block_battle/widgets/board_view.dart';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();

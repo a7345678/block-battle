@@ -1,6 +1,6 @@
 import 'room_code.dart';
 
-const publicGameUrl = 'https://h5.aigrowpark.com/tetris-battle/';
+const publicGameUrl = 'https://h5.aigrowpark.com/block-battle/';
 
 /// Build a room URL at the same web deployment path as the current page.
 Uri roomInviteUri(Uri base, String code) {
