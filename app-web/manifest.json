@@ -1,12 +1,12 @@
 {
-    "name": "tetris_battle",
-    "short_name": "tetris_battle",
+    "name": "方块对战",
+    "short_name": "方块对战",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "俄罗斯方块对战 — 单机同屏双人对战",
-    "orientation": "portrait-primary",
+    "description": "方块对战 — 同屏双人和好友联机",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

@@ -233,7 +233,7 @@ class _ShatterPainter extends CustomPainter {
         _paintShockRing(canvas, size, cellH, rows, const Color(0xFFFFB703));
         break;
       default:
-        _paintTetrisGarnish(canvas, size, cellH, rows);
+        _paintFourLineGarnish(canvas, size, cellH, rows);
         break;
     }
   }
@@ -372,7 +372,7 @@ class _ShatterPainter extends CustomPainter {
     );
   }
 
-  void _paintTetrisGarnish(
+  void _paintFourLineGarnish(
     Canvas canvas,
     Size size,
     double cellH,
@@ -404,7 +404,7 @@ class _ShatterPainter extends CustomPainter {
 
     final tp = TextPainter(
       text: TextSpan(
-        text: 'TETRIS',
+        text: '4 LINES',
         style: TextStyle(
           color: Colors.white.withValues(alpha: 0.92 * fade),
           fontWeight: FontWeight.w900,

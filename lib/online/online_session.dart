@@ -99,7 +99,7 @@ class OnlineSession extends ChangeNotifier {
     await _openPeer(); // random guest id
     final conn = _peer!.connect(
       code,
-      options: PeerConnectOption(reliable: true, label: 'tetris'),
+      options: PeerConnectOption(reliable: true, label: 'block-battle'),
     );
     _attachConnection(conn);
   }

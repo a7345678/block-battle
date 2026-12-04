@@ -12,5 +12,5 @@ void main() {
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
   ]);
-  runApp(const TetrisBattleApp());
+  runApp(const BlockBattleApp());
 }

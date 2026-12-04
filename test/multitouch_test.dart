@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tetris_battle/game/battle_controller.dart';
-import 'package:tetris_battle/widgets/touch_controls.dart';
+import 'package:block_battle/game/battle_controller.dart';
+import 'package:block_battle/widgets/touch_controls.dart';
 
 void main() {
   testWidgets('双指可同时触发两侧触控（互不抢占）', (tester) async {

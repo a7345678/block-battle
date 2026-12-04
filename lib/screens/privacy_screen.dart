@@ -11,7 +11,7 @@ class PrivacyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final url = TetrisBattleApp.privacyPolicyUrl;
+    final url = BlockBattleApp.privacyPolicyUrl;
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -22,7 +22,7 @@ class PrivacyScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
         children: [
           Text(
-            TetrisBattleApp.displayName,
+            BlockBattleApp.displayName,
             style: TextStyle(
               color: cs.primary,
               fontSize: 22,
@@ -31,7 +31,7 @@ class PrivacyScreen extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Bundle ID ${TetrisBattleApp.bundleId}',
+            'Bundle ID ${BlockBattleApp.bundleId}',
             style: TextStyle(color: Colors.white.withValues(alpha: 0.55)),
           ),
           const SizedBox(height: 20),
