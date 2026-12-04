@@ -2,7 +2,7 @@ name: App Store draft metadata
 
 on:
   push:
-    branches: [codex/app-store-metadata, 'codex/app-store-metadata-run/**']
+    branches: ['codex/app-store-metadata-run/**']
 
 permissions:
   contents: read

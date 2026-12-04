@@ -13,8 +13,8 @@
 | 类别 | 游戏，益智 |
 | 首发版本 | `1.0.0` |
 | 定价 | 免费 |
-| 隐私政策 | https://h5.aigrowpark.com/tetris-battle/privacy.html |
-| 支持页面 | [现有反馈入口](https://github.com/a7345678/tetris-battle/issues)，提审前补公开客服联系方式 |
+| 隐私政策 | https://h5.aigrowpark.com/block-battle/privacy.html |
+| 支持页面 | [现有反馈入口](https://github.com/a7345678/block-battle/issues)，提审前补公开客服联系方式 |
 
 ## 商店介绍
 

@@ -42,7 +42,7 @@ class HomeScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          TetrisBattleApp.displayName,
+                          BlockBattleApp.displayName,
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.headlineLarge
                               ?.copyWith(fontSize: 44, color: cs.primary),

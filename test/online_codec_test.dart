@@ -1,15 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tetris_battle/audio/game_sfx.dart';
-import 'package:tetris_battle/game/items.dart';
-import 'package:tetris_battle/game/player_board.dart';
-import 'package:tetris_battle/game/tetromino.dart';
-import 'package:tetris_battle/online/board_codec.dart';
-import 'package:tetris_battle/online/deep_link.dart';
-import 'package:tetris_battle/online/online_battle_controller.dart';
-import 'package:tetris_battle/online/online_session.dart';
-import 'package:tetris_battle/online/room_code.dart';
+import 'package:block_battle/audio/game_sfx.dart';
+import 'package:block_battle/game/items.dart';
+import 'package:block_battle/game/player_board.dart';
+import 'package:block_battle/game/tetromino.dart';
+import 'package:block_battle/online/board_codec.dart';
+import 'package:block_battle/online/deep_link.dart';
+import 'package:block_battle/online/online_battle_controller.dart';
+import 'package:block_battle/online/online_session.dart';
+import 'package:block_battle/online/room_code.dart';
 
 void main() {
   test(
@@ -65,26 +65,26 @@ void main() {
       final link = roomInviteUri(Uri.parse('file:///app/Runner'), 'tbabcd23');
       expect(
         link.toString(),
-        'https://h5.aigrowpark.com/tetris-battle/?room=tbabcd23',
+        'https://h5.aigrowpark.com/block-battle/?room=tbabcd23',
       );
     });
 
     test('builds a clean invite for a subdirectory deployment', () {
       const code = 'tbabcd23';
       final link = roomInviteUri(
-        Uri.parse('https://x.test/tetris-battle/?startup_retry=123#/online'),
+        Uri.parse('https://x.test/block-battle/?startup_retry=123#/online'),
         code,
       );
-      expect(link.toString(), 'https://x.test/tetris-battle/?room=$code');
+      expect(link.toString(), 'https://x.test/block-battle/?room=$code');
       expect(roomCodeFromUri(link), code);
     });
 
     test('links point to the site directory from an explicit entry file', () {
       final link = roomInviteUri(
-        Uri.parse('http://localhost:8080/tetris-battle/index.html'),
+        Uri.parse('http://localhost:8080/block-battle/index.html'),
         'tbabcd23',
       );
-      expect(link.toString(), 'http://localhost:8080/tetris-battle/?room=tbabcd23');
+      expect(link.toString(), 'http://localhost:8080/block-battle/?room=tbabcd23');
     });
 
     test('parses query and hash', () {

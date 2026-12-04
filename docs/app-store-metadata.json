@@ -7,7 +7,7 @@
   "appInfo": {
     "name": "方块对战",
     "subtitle": "同屏双人和好友联机",
-    "privacyPolicyUrl": "https://h5.aigrowpark.com/tetris-battle/privacy.html"
+    "privacyPolicyUrl": "https://h5.aigrowpark.com/block-battle/privacy.html"
   },
   "storeVersion": {
     "description": "和朋友来一局方块对战。两个人可以在同一台设备上对坐玩，也可以各用一台设备，通过房间链接开一场联机对战。\n\n• 同屏双人。竖屏上下对坐，横屏左右并排，可以在对战中切换布局。\n• 联机一对一。创建房间后分享链接，也可以输入房间号加入。\n• 消行攻击。连续消行可以向对手施压，使用道具改变战局。\n• 触控操作。两侧按键支持多指触控，移动、旋转和降落都有音效反馈。",
