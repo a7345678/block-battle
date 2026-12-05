@@ -1,0 +1,74 @@
+name: iOS store screenshots
+
+on:
+  push:
+    branches: [codex/launch-screenshots]
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iPhone-17-Pro-Max
+            name: iPhone 17 Pro Max
+            width: 1320
+            height: 2868
+          - device: iPad-Pro-13-inch-M5
+            name: iPad Pro.*13-inch
+            width: 2064
+            height: 2752
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Boot simulator
+        env:
+          SIMULATOR_NAME: ${{ matrix.name }}
+        run: |
+          device=$(xcrun simctl list devices available --json | jq -r --arg name "$SIMULATOR_NAME" '[.devices | to_entries | sort_by(.key) | .[].value[] | select(.name | test($name))] | last.udid // empty')
+          if [ -z "$device" ]; then
+            xcrun simctl list devices available
+            exit 1
+          fi
+          if ! xcrun simctl boot "$device"; then
+            xcrun simctl bootstatus "$device" -b
+          fi
+          echo "SCREENSHOT_DEVICE=$device" >> "$GITHUB_ENV"
+      - name: Set up Flutter
+        run: |
+          for attempt in 1 2 3; do
+            if git -c http.version=HTTP/1.1 clone --depth 1 --branch 3.44.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter-$attempt"; then
+              mv "$RUNNER_TEMP/flutter-$attempt" "$RUNNER_TEMP/flutter"
+              break
+            fi
+          done
+          test -x "$RUNNER_TEMP/flutter/bin/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Resolve dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Wait for the simulator
+        run: xcrun simctl bootstatus "$SCREENSHOT_DEVICE" -b
+      - name: Run the game and capture screenshots
+        run: flutter drive --no-pub -d "$SCREENSHOT_DEVICE" --driver integration_test/app_store_driver.dart --target integration_test/app_store_screenshots.dart
+      - name: Export App Store screenshots
+        env:
+          SCREENSHOT_WIDTH: ${{ matrix.width }}
+          SCREENSHOT_HEIGHT: ${{ matrix.height }}
+        run: |
+          for png in build/app-store-screenshots/*.png; do
+            test "$(sips -g pixelWidth "$png" | awk '/pixelWidth/ {print $2}')" = "$SCREENSHOT_WIDTH"
+            test "$(sips -g pixelHeight "$png" | awk '/pixelHeight/ {print $2}')" = "$SCREENSHOT_HEIGHT"
+            sips -s format jpeg -s formatOptions 95 -s dpiWidth 72 -s dpiHeight 72 "$png" --out "${png%.png}.jpg"
+          done
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ matrix.device }}-app-store-screenshots
+          path: build/app-store-screenshots/
+          if-no-files-found: ignore
