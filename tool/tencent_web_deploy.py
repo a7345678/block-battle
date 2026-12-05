@@ -30,6 +30,7 @@ UNIT = "block-battle-deploy"
 RELEASES = ".block-battle-releases"
 COMMIT = re.compile(r"[0-9a-f]{40}")
 MIB = 1024 * 1024
+EXISTING_GAME_INDEX = "1ede8e01d353525714e92eb2d439d40781b5c1db4b03e6cd77ecd436b1d7cbbf"
 
 
 def download(url, limit, timeout=25):
@@ -44,7 +45,7 @@ def download(url, limit, timeout=25):
     return body
 
 
-def web_root_candidates():
+def web_indexes():
     roots = {
         Path(path) for path in (
             "/app", "/data", "/home", "/opt", "/srv", "/var/www", "/www",
@@ -68,27 +69,29 @@ def web_root_candidates():
     for root in sorted(roots):
         if root == Path("/") or not root.is_dir():
             continue
-        for directory, children, _ in os.walk(root):
+        for directory, children, files in os.walk(root):
             current = Path(directory)
-            if "tetris-battle" in children:
-                yield current.resolve()
+            if "index.html" in files:
+                yield (current / "index.html").resolve()
             children[:] = [
                 name for name in children
-                if not name.startswith(".") and name not in ("node_modules", "tetris-battle")
+                if not name.startswith(".") and name != "node_modules"
                 and len(current.relative_to(root).parts) < 5
             ]
-        if root.name == "tetris-battle":
-            yield root.parent.resolve()
 
 
 def discover_web_root():
-    live = sha256(download(f"{ORIGIN}/tetris-battle/", 2 * MIB)).digest()
-    matches = set()
-    for root in set(web_root_candidates()):
-        old_index = root / "tetris-battle/index.html"
-        if old_index.is_file() and old_index.stat().st_size <= 2 * MIB:
-            if sha256(old_index.read_bytes()).digest() == live:
-                matches.add(root)
+    homepage = sha256(download(f"{ORIGIN}/", 2 * MIB)).hexdigest()
+    roots = set()
+    game_roots = set()
+    for index in set(web_indexes()):
+        if index.is_file() and index.stat().st_size <= 2 * MIB:
+            digest = sha256(index.read_bytes()).hexdigest()
+            if digest == homepage:
+                roots.add(index.parent)
+            if digest == EXISTING_GAME_INDEX:
+                game_roots.add(index.parent.parent)
+    matches = roots & game_roots or roots or game_roots
     if len(matches) == 1:
         return matches.pop()
     if matches:
@@ -244,7 +247,12 @@ def install(root, expected_host):
     )
     subprocess.run(["systemctl", "daemon-reload"], check=True)
     subprocess.run(["systemctl", "enable", "--now", f"{UNIT}.timer"], check=True)
-    subprocess.run(["systemctl", "start", f"{UNIT}.service"], check=True)
+    try:
+        subprocess.run(["systemctl", "start", f"{UNIT}.service"], check=True)
+    except subprocess.CalledProcessError:
+        subprocess.run(["journalctl", "-u", f"{UNIT}.service", "-n", "20", "--no-pager"])
+        raise
+    print("The first deployment was verified. The timer checks for updates every three minutes.")
 
 
 def main():
