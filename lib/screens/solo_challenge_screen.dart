@@ -20,6 +20,10 @@ class SoloChallengeScreen extends StatefulWidget {
 class _SoloChallengeScreenState extends State<SoloChallengeScreen> {
   static const _accent = Color(0xFF62E8D9);
   static const _bestKey = 'solo.90s.highScore';
+  static final _defenseButtonStyle = FilledButton.styleFrom(
+    minimumSize: const Size(0, 48),
+    visualDensity: VisualDensity.standard,
+  );
   late final SoloChallenge _challenge;
   late final AppLifecycleListener _lifecycle;
   late final Future<SharedPreferences> _preferences;
@@ -173,6 +177,7 @@ class _SoloChallengeScreenState extends State<SoloChallengeScreen> {
                           child: PlayerBattlePane(
                             board: board,
                             accent: _accent,
+                            expandPortraitBoard: true,
                             finished: _challenge.phase == SoloPhase.finished,
                             onLeft: _challenge.left,
                             onRight: _challenge.right,
@@ -196,6 +201,7 @@ class _SoloChallengeScreenState extends State<SoloChallengeScreen> {
                             children: [
                               Expanded(
                                 child: FilledButton.tonal(
+                                  style: _defenseButtonStyle,
                                   onPressed: _challenge.canShield
                                       ? _challenge.shield
                                       : null,
@@ -207,6 +213,7 @@ class _SoloChallengeScreenState extends State<SoloChallengeScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: FilledButton.tonal(
+                                  style: _defenseButtonStyle,
                                   onPressed: _challenge.canThaw
                                       ? _challenge.thaw
                                       : null,

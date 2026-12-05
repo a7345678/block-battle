@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 /// Classic 7 tetromino types with SRS-ish spawn orientations.
 enum PieceType { i, o, t, s, z, j, l }
 
@@ -20,18 +18,6 @@ class Tetromino {
     final shapes = _shapes[type]!;
     return shapes[rotation % shapes.length];
   }
-
-  Color get color => _colors[type]!;
-
-  static const Map<PieceType, Color> _colors = {
-    PieceType.i: Color(0xFF2EC4B6),
-    PieceType.o: Color(0xFFF4D35E),
-    PieceType.t: Color(0xFF9B5DE5),
-    PieceType.s: Color(0xFF00BB77),
-    PieceType.z: Color(0xFFE63946),
-    PieceType.j: Color(0xFF4361EE),
-    PieceType.l: Color(0xFFF77F00),
-  };
 
   /// Each rotation: list of (row, col) within a 4x4 (I/O) or 3x3 box.
   static final Map<PieceType, List<List<(int, int)>>> _shapes = {

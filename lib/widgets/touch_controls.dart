@@ -19,6 +19,7 @@ class TouchControls extends StatelessWidget {
     this.group = ControlGroup.all,
     this.buttonSize = const Size.square(54),
     this.gap = 8,
+    this.groupGap,
   });
 
   final Color accent;
@@ -31,6 +32,7 @@ class TouchControls extends StatelessWidget {
   final ControlGroup group;
   final Size buttonSize;
   final double gap;
+  final double? groupGap;
 
   @override
   Widget build(BuildContext context) {
@@ -84,10 +86,13 @@ class TouchControls extends StatelessWidget {
     final spaced = <Widget>[];
     for (var i = 0; i < buttons.length; i++) {
       if (i > 0) {
+        final spacing = group == ControlGroup.all && i == 2
+            ? groupGap ?? gap
+            : gap;
         spaced.add(
           direction == Axis.horizontal
-              ? SizedBox(width: gap)
-              : SizedBox(height: gap),
+              ? SizedBox(width: spacing)
+              : SizedBox(height: spacing),
         );
       }
       spaced.add(buttons[i]);
