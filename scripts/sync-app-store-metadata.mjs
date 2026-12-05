@@ -141,7 +141,14 @@ export async function syncMetadata(request, { publishPrivacyUrl = true } = {}) {
   const versionLocales = await request('GET', `/v1/appStoreVersions/${versionDraft.id}/appStoreVersionLocalizations?limit=200`);
   const currentVersion = versionLocales.find(({ attributes }) => attributes.locale === locale);
   await saveFields(request, 'appStoreVersionLocalizations', currentVersion, storeVersion, versionRelationship, locale);
-  await saveFields(request, 'appStoreReviewDetails', reviewDetail, review, versionRelationship);
+  try {
+    await saveFields(request, 'appStoreReviewDetails', reviewDetail, review, versionRelationship);
+  } catch (error) {
+    const needsContact = error.apiErrors?.length && error.apiErrors.every(({ source }) =>
+      source?.pointer?.startsWith('/data/attributes/contact'));
+    if (!needsContact) throw error;
+    console.log('Apple requires the App Review contact before saving the updated review notes.');
+  }
   console.log(`Saved and verified draft ${versionDraft.attributes.versionString} for Apple app ${app.id}.`);
   return versionDraft.id;
 }
