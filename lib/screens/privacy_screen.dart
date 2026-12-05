@@ -39,7 +39,10 @@ class PrivacyScreen extends StatelessWidget {
             title: '我们不做什么',
             body: '不创建账号，不收集姓名 / 邮箱 / 手机号；不做广告追踪；不在我方服务器保存对战战绩。',
           ),
-          const _Section(title: '本地功能', body: '同屏双人对战与音效均在本机完成。'),
+          const _Section(
+            title: '本地功能',
+            body: '单人挑战、同屏双人对战和音效均在本机完成。单人最高分仅保存在本机。',
+          ),
           const _Section(
             title: '联机对战（可选）',
             body:

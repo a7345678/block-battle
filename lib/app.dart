@@ -5,6 +5,7 @@ import 'online/deep_link.dart';
 import 'screens/battle_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/solo_challenge_screen.dart';
 import 'screens/online_lobby_screen.dart';
 
 class BlockBattleApp extends StatelessWidget {
@@ -62,6 +63,7 @@ class BlockBattleApp extends StatelessWidget {
         ),
       ),
       routes: {
+        '/solo': (_) => const SoloChallengeScreen(),
         '/local': (_) => const BattleScreen(),
         '/online': (_) => const OnlineLobbyScreen(),
         '/settings': (_) => const SettingsScreen(),

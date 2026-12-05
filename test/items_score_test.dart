@@ -81,8 +81,8 @@ void main() {
       GameSfx.enabled = true;
     });
 
-    test('hammer inserts rows and gives both boards distinct cues', () {
-      battle.p2.activeRow = 12;
+    test('ice hammer blocks empty cells without shifting the stack', () {
+      final activeRow = battle.p2.activeRow;
       battle.p1.inventory.tryAdd(ItemType.garbageHammer);
       battle.p1UseItem(0);
 
@@ -90,23 +90,33 @@ void main() {
       expect(battle.p1.itemEffects.single.kind, ItemEffectKind.cast);
       expect(battle.p2.itemEffects.single.kind, ItemEffectKind.hit);
       expect(battle.p2.itemEffects.single.item, ItemType.garbageHammer);
-      expect(
-        battle.p2.grid.last.where((cell) => cell?.garbage == true).length,
-        9,
-      );
-      expect(battle.p2.activeRow, 12 - garbageHammerLines);
-      expect(battle.p1.attackSent, garbageHammerLines);
-      expect(battle.p1.score, garbageHammerLines * attackScorePerLandedLine);
+      expect(battle.p2.frozenCells, hasLength(2));
+      expect(battle.p2.grid.last, everyElement(isNull));
+      expect(battle.p2.activeRow, activeRow);
+      expect(battle.p1.attackSent, 1);
+      expect(battle.p1.score, attackScorePerLandedLine);
     });
 
     test('shield stops hammer, and a blocked attack gives a shield cue', () {
       battle.p2.armShield();
       battle.p1.inventory.tryAdd(ItemType.garbageHammer);
       battle.p1UseItem(0);
-      expect(battle.p2.shieldCharges, shieldMaxCharges - garbageHammerLines);
+      expect(battle.p2.shieldCharges, shieldMaxCharges - 1);
       expect(battle.p2.itemEffects.single.kind, ItemEffectKind.blocked);
       expect(battle.p2.itemEffects.single.item, ItemType.shield);
       expect(battle.p1.score, 0);
+    });
+
+    test('charged defense blocks one charged frost attack', () {
+      battle.p1.energy = PlayerBoard.powerCost;
+      battle.p2.energy = PlayerBoard.powerCost;
+      battle.p2Power(true);
+      expect(battle.p2.energy, 0);
+      expect(battle.p2.shieldCharges, 1);
+      battle.p1Power(false);
+      expect(battle.p1.energy, 0);
+      expect(battle.p2.shieldCharges, 0);
+      expect(battle.p2.frozenCells, isEmpty);
     });
 
     for (final item in [ItemType.blind, ItemType.lockKey]) {

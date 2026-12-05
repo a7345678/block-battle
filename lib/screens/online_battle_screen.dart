@@ -79,6 +79,12 @@ class _OnlineBattleScreenState extends State<OnlineBattleScreen> {
       _ctrl.localUseItem(1);
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.keyQ || key == LogicalKeyboardKey.keyR) {
+      if (event is KeyDownEvent) {
+        _ctrl.localPower(key == LogicalKeyboardKey.keyR);
+      }
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.escape) {
       Navigator.of(context).maybePop();
       return KeyEventResult.handled;
@@ -143,7 +149,7 @@ class _OnlineBattleScreenState extends State<OnlineBattleScreen> {
                           flex: 2,
                           child: _SpectateBoard(
                             board: remote,
-                            accent: _remoteAccent,
+                            accent: _ctrl.isHost ? _remoteAccent : _localAccent,
                             label: widget.session.role == OnlineRole.host
                                 ? '对手'
                                 : '房主',
@@ -153,7 +159,7 @@ class _OnlineBattleScreenState extends State<OnlineBattleScreen> {
                           flex: 5,
                           child: PlayerBattlePane(
                             board: local,
-                            accent: _localAccent,
+                            accent: _ctrl.isHost ? _localAccent : _remoteAccent,
                             finished: _ctrl.phase == BattlePhase.finished,
                             onLeft: _ctrl.localLeft,
                             onRight: _ctrl.localRight,
@@ -162,6 +168,7 @@ class _OnlineBattleScreenState extends State<OnlineBattleScreen> {
                             onRotate: _ctrl.localRotate,
                             onHold: _ctrl.localHold,
                             onUseItem: _ctrl.localUseItem,
+                            onPower: _ctrl.localPower,
                           ),
                         ),
                       ],

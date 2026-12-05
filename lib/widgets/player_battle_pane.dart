@@ -19,7 +19,8 @@ class PlayerBattlePane extends StatelessWidget {
     required this.onHard,
     required this.onRotate,
     required this.onHold,
-    required this.onUseItem,
+    this.onUseItem,
+    this.onPower,
     required this.finished,
     this.alignment = Alignment.center,
   });
@@ -32,7 +33,8 @@ class PlayerBattlePane extends StatelessWidget {
   final VoidCallback onHard;
   final VoidCallback onRotate;
   final VoidCallback onHold;
-  final void Function(int slot) onUseItem;
+  final void Function(int slot)? onUseItem;
+  final void Function(bool defense)? onPower;
   final bool finished;
   final Alignment alignment;
 
@@ -49,12 +51,18 @@ class PlayerBattlePane extends StatelessWidget {
     final previewHeight = isMovement
         ? math.min(108.0, height * .27)
         : math.min(48.0, height * .14);
-    final itemSize = math.min(44.0, math.min(width, height * .14));
+    final itemSize = onUseItem == null
+        ? 0.0
+        : math.min(44.0, math.min(width, height * .13));
+    final powerHeight = onPower != null && isMovement
+        ? math.min(44.0, height * .15)
+        : 0.0;
     final sectionGap = math.min(10.0, height * .03);
     final buttonGap = isMovement
         ? math.min(10.0, width * .10)
         : math.min(10.0, height * .035);
-    final controlsHeight = height - previewHeight - itemSize - 2 * sectionGap;
+    final controlsHeight =
+        height - previewHeight - itemSize - powerHeight - 2 * sectionGap;
     final buttonSize = isMovement
         ? Size((width - buttonGap) / 2, math.min(96.0, controlsHeight))
         : Size(width, math.min(88.0, (controlsHeight - 2 * buttonGap) / 3));
@@ -72,18 +80,32 @@ class PlayerBattlePane extends StatelessWidget {
           ),
           SizedBox(height: sectionGap),
           const Spacer(),
-          SizedBox.square(
-            dimension: itemSize,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: InventorySlotButton(
-                board: board,
-                index: slot,
-                accent: accent,
-                onUse: onUseItem,
+          if (onUseItem case final useItem?)
+            SizedBox.square(
+              dimension: itemSize,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: InventorySlotButton(
+                  board: board,
+                  index: slot,
+                  accent: accent,
+                  onUse: useItem,
+                ),
               ),
             ),
-          ),
+          if (powerHeight > 0)
+            SizedBox(
+              width: width,
+              height: powerHeight,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _powerButton(false)),
+                  const SizedBox(width: 3),
+                  Expanded(child: _powerButton(true)),
+                ],
+              ),
+            ),
           SizedBox(height: sectionGap),
           TouchControls(
             accent: accent,
@@ -102,6 +124,23 @@ class PlayerBattlePane extends StatelessWidget {
     );
   }
 
+  Widget _powerButton(bool defense) => FilledButton.tonal(
+    onPressed:
+        !finished &&
+            board.energy >= PlayerBoard.powerCost &&
+            (!defense || board.shieldCharges == 0)
+        ? () => onPower!(defense)
+        : null,
+    style: FilledButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      minimumSize: Size.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      backgroundColor: accent.withValues(alpha: .23),
+      foregroundColor: accent,
+    ),
+    child: FittedBox(fit: BoxFit.scaleDown, child: Text(defense ? '防守' : '进攻')),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -115,9 +154,12 @@ class PlayerBattlePane extends StatelessWidget {
           final widthForContent = space.maxWidth - 2 * railGap;
           // Grow the controls into spare width, and reserve room for touch
           // targets even when the board would otherwise fill the pane.
+          final minimumRails = widthForContent >= 370 && height >= 345
+              ? 175.0
+              : 180.0;
           final railsWidth = math.min(
             math.min(216.0, widthForContent * .64),
-            math.max(182.0, widthForContent - boardWidthForHeight),
+            math.max(minimumRails, widthForContent - boardWidthForHeight),
           );
           final actionWidth = railsWidth * .35;
           final movementWidth = railsWidth - actionWidth;
@@ -160,7 +202,11 @@ class PlayerBattlePane extends StatelessWidget {
                       title: '暂存',
                       accent: accent,
                       onTap: onHold,
-                      child: MiniPiece(type: board.hold, size: 26),
+                      child: MiniPiece(
+                        type: board.hold,
+                        size: 26,
+                        accent: accent,
+                      ),
                     ),
                     ControlGroup.actions,
                     1,
@@ -245,11 +291,23 @@ class _NextPieces extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final type in board.nextQueue.take(2))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 1),
-            child: MiniPiece(type: type, size: 22),
+        MiniPiece(type: board.nextQueue.first, size: 25, accent: accent),
+        const SizedBox(height: 2),
+        Semantics(
+          label: '能量 ${board.energy}/${PlayerBoard.maxEnergy}',
+          child: SizedBox(
+            width: 36,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: board.energy / PlayerBoard.maxEnergy,
+                minHeight: 4,
+                backgroundColor: const Color(0xFF283346),
+                color: accent,
+              ),
+            ),
           ),
+        ),
         const SizedBox(height: 4),
         BoardScoreLabel(score: board.score, accent: accent),
         if (board.hasDoubleActive)

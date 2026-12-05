@@ -76,6 +76,7 @@ Map<String, dynamic> encodeBoard(PlayerBoard b) {
     'holdUsed': b.holdUsed,
     'next': [for (final p in b.nextQueue.take(5)) _pieceChars[p]],
     'score': b.score,
+    'energy': b.energy,
     'lines': b.linesCleared,
     'attack': b.attackSent,
     'pending': b.pendingGarbage,
@@ -86,6 +87,11 @@ Map<String, dynamic> encodeBoard(PlayerBoard b) {
     'dblMs': remain(b.doubleUntil),
     'blindMs': remain(b.blindUntil),
     'lockMs': remain(b.lockRotateUntil),
+    'frostMs': remain(b.frostUntil),
+    if (b.frozenCells.isNotEmpty)
+      'frozen': [
+        for (final (row, col) in b.frozenCells) row * PlayerBoard.cols + col,
+      ],
     'burst': burstMap,
     if (b.itemEffects.isNotEmpty)
       'fx': [
@@ -102,11 +108,15 @@ Map<String, dynamic> encodeBoard(PlayerBoard b) {
 }
 
 void applyBoard(PlayerBoard b, Map<String, dynamic> m) {
-  final gridStr = m['grid'] as String? ?? '';
+  final gridStr = m['grid'];
+  if (gridStr is! String ||
+      gridStr.length != PlayerBoard.rows * PlayerBoard.cols) {
+    return;
+  }
   var i = 0;
   for (var r = 0; r < PlayerBoard.rows; r++) {
     for (var c = 0; c < PlayerBoard.cols; c++) {
-      final ch = i < gridStr.length ? gridStr[i] : '.';
+      final ch = gridStr[i];
       i++;
       if (ch == '.') {
         b.grid[r][c] = null;
@@ -144,6 +154,30 @@ void applyBoard(PlayerBoard b, Map<String, dynamic> m) {
     active: m['active'] as Map<String, dynamic>?,
     burst: m['burst'] as Map<String, dynamic>?,
   );
+
+  b.energy = (m['energy'] as int? ?? 0).clamp(0, PlayerBoard.maxEnergy);
+  b.clearFrost();
+  final frostMs = m['frostMs'];
+  if (frostMs is int && frostMs > 0) {
+    final frozen = m['frozen'];
+    if (frozen is List) {
+      for (final index in frozen.whereType<int>().take(4)) {
+        if (index >= 0 && index < PlayerBoard.rows * PlayerBoard.cols) {
+          b.frozenCells.add((
+            index ~/ PlayerBoard.cols,
+            index % PlayerBoard.cols,
+          ));
+        }
+      }
+      if (b.frozenCells.isNotEmpty) {
+        b.frostUntil = DateTime.now().add(
+          Duration(
+            milliseconds: frostMs.clamp(0, frostDuration.inMilliseconds),
+          ),
+        );
+      }
+    }
+  }
 
   final previous = {for (final effect in b.itemEffects) effect.id: effect};
   final now = DateTime.now();

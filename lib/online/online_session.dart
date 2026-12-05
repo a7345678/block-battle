@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:peerdart/peerdart.dart';
 
+import 'net_messages.dart';
 import 'online_config.dart';
 import 'room_code.dart';
 
@@ -19,7 +20,8 @@ enum SessionStatus {
 
 /// PeerJS + WebRTC DataChannel session for a single room.
 class OnlineSession extends ChangeNotifier {
-  OnlineSession({OnlineConfig? config}) : config = config ?? OnlineConfig.resolve();
+  OnlineSession({OnlineConfig? config})
+    : config = config ?? OnlineConfig.resolve();
 
   final OnlineConfig config;
 
@@ -30,6 +32,7 @@ class OnlineSession extends ChangeNotifier {
   StreamSubscription? _dataSub;
   StreamSubscription? _closeSub;
   StreamSubscription? _errorSub;
+  Timer? _agreementTimer;
 
   OnlineRole? role;
   String? roomCode;
@@ -51,13 +54,13 @@ class OnlineSession extends ChangeNotifier {
   }
 
   PeerOptions _options() => PeerOptions(
-        host: config.peerHost,
-        port: config.peerPort,
-        path: config.peerPath,
-        key: config.peerKey,
-        secure: config.peerSecure,
-        config: config.peerRtcConfig(),
-      );
+    host: config.peerHost,
+    port: config.peerPort,
+    path: config.peerPath,
+    key: config.peerKey,
+    secure: config.peerSecure,
+    config: config.peerRtcConfig(),
+  );
 
   /// Host: peer id = room code. Waits for one guest DataChannel.
   Future<String> createRoom() async {
@@ -154,31 +157,62 @@ class OnlineSession extends ChangeNotifier {
   void _attachConnection(DataConnection conn) {
     _detachConnection(keepPeer: true);
     _conn = conn;
+    var sentHello = false;
+    var compatible = false;
 
-    _openSub = conn.on('open').listen((_) {
-      _setStatus(SessionStatus.connected);
-    });
+    void reject(String message) {
+      if (_conn != conn) return;
+      _detachConnection(keepPeer: true);
+      _setStatus(SessionStatus.failed, error: message);
+    }
 
+    void negotiate() {
+      if (sentHello || !conn.open) return;
+      sentHello = true;
+      _agreementTimer = Timer(const Duration(seconds: 7), () {
+        reject('联机握手超时，请确认双方已更新游戏后重试。');
+      });
+      unawaited(
+        send(msgHello(role: role!.name, room: roomCode!)).catchError((
+          Object _,
+        ) {
+          if (!compatible) reject('连接已断开，请重新加入房间。');
+        }),
+      );
+    }
+
+    _openSub = conn.on('open').listen((_) => negotiate());
     _dataSub = conn.on('data').listen((data) {
-      if (data is Map) {
-        _messages.add(Map<String, dynamic>.from(data));
-      } else if (data is Map<String, dynamic>) {
-        _messages.add(data);
+      if (data is! Map || _conn != conn) return;
+      final message = Map<String, dynamic>.from(data);
+      if (!compatible) {
+        if (message['t'] != NetMsg.hello ||
+            message['v'] != battleProtocolVersion ||
+            message['room'] != roomCode) {
+          reject('双方游戏版本不同，请更新后再加入房间。');
+          return;
+        }
+        negotiate();
+        compatible = true;
+        _agreementTimer?.cancel();
+        _setStatus(SessionStatus.connected);
+        return;
       }
+      _messages.add(message);
     });
 
     _closeSub = conn.on('close').listen((_) {
+      _agreementTimer?.cancel();
       _setStatus(SessionStatus.disconnected);
     });
 
     _errorSub = conn.on('error').listen((err) {
+      _agreementTimer?.cancel();
       _setStatus(SessionStatus.disconnected, error: '$err');
     });
 
     // Host incoming connections may already be opening.
-    if (conn.open) {
-      _setStatus(SessionStatus.connected);
-    }
+    negotiate();
   }
 
   Future<void> send(Map<String, dynamic> message) async {
@@ -188,6 +222,8 @@ class OnlineSession extends ChangeNotifier {
   }
 
   void _detachConnection({required bool keepPeer}) {
+    _agreementTimer?.cancel();
+    _agreementTimer = null;
     _openSub?.cancel();
     _dataSub?.cancel();
     _closeSub?.cancel();

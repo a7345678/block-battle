@@ -107,12 +107,8 @@ class OnlineBattleController extends ChangeNotifier {
       _applyGuestInput(msg['a'] as String? ?? '');
       return;
     }
-    if (t == NetMsg.snapshot && !isHost) {
+    if (t == NetMsg.snapshot && !isHost && msg['v'] == battleProtocolVersion) {
       _applySnapshot(msg);
-      return;
-    }
-    if (t == NetMsg.hello) {
-      // Optional handshake; host already starts on DataChannel open.
       return;
     }
   }
@@ -137,6 +133,10 @@ class OnlineBattleController extends ChangeNotifier {
         b.p2UseItem(0);
       case NetInput.item1:
         b.p2UseItem(1);
+      case NetInput.attack:
+        b.p2Power(false);
+      case NetInput.defense:
+        b.p2Power(true);
       case NetInput.rematch:
         b.rematch();
         phase = BattlePhase.playing;
@@ -239,6 +239,14 @@ class OnlineBattleController extends ChangeNotifier {
       hostBattle?.p1UseItem(slot);
     } else {
       session.send(msgInput(slot == 0 ? NetInput.item0 : NetInput.item1));
+    }
+  }
+
+  void localPower(bool defense) {
+    if (isHost) {
+      hostBattle?.p1Power(defense);
+    } else {
+      session.send(msgInput(defense ? NetInput.defense : NetInput.attack));
     }
   }
 

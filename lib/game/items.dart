@@ -2,7 +2,7 @@ import 'dart:math';
 
 /// Seven battle items from the approved v1 design.
 enum ItemType {
-  garbageHammer, // 垃圾锤
+  garbageHammer, // 冰锤
   pierceArrow, // 穿透箭
   doubleBomb, // 加倍弹
   shield, // 护盾
@@ -36,7 +36,7 @@ extension ItemTypeX on ItemType {
   String get fullName {
     switch (this) {
       case ItemType.garbageHammer:
-        return '垃圾锤';
+        return '冰锤';
       case ItemType.pierceArrow:
         return '穿透箭';
       case ItemType.doubleBomb:
@@ -118,6 +118,7 @@ const Duration lockKeyDuration = Duration(milliseconds: 2500);
 const int shieldMaxCharges = 3;
 const int garbageHammerLines = 2;
 const int sweepMaxRows = 2;
+const frostDuration = Duration(seconds: 4);
 const itemEffectDuration = Duration(milliseconds: 1050);
 
 enum ItemEffectKind { cast, hit, blocked }

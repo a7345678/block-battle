@@ -84,7 +84,10 @@ void main() {
         Uri.parse('http://localhost:8080/block-battle/index.html'),
         'tbabcd23',
       );
-      expect(link.toString(), 'http://localhost:8080/block-battle/?room=tbabcd23');
+      expect(
+        link.toString(),
+        'http://localhost:8080/block-battle/?room=tbabcd23',
+      );
     });
 
     test('parses query and hash', () {
@@ -112,9 +115,12 @@ void main() {
 
     test('encode/apply preserves grid score items', () {
       final src = PlayerBoard(name: 'A');
-      src.grid[19][0] = const Cell(PieceType.t);
-      src.grid[19][1] = const Cell(PieceType.i, garbage: true);
+      src.grid.last[0] = const Cell(PieceType.t);
+      src.grid.last[1] = const Cell(PieceType.i, garbage: true);
       src.score = 420;
+      src.energy = 4;
+      src.frozenCells.add((PlayerBoard.rows - 2, 3));
+      src.frostUntil = DateTime.now().add(frostDuration);
       src.pendingGarbage = 2;
       src.shieldCharges = 1;
       src.pierceArmed = true;
@@ -127,9 +133,11 @@ void main() {
       final dst = PlayerBoard(name: 'B');
       applyBoard(dst, encoded);
 
-      expect(dst.grid[19][0]?.type, PieceType.t);
-      expect(dst.grid[19][1]?.garbage, isTrue);
+      expect(dst.grid.last[0]?.type, PieceType.t);
+      expect(dst.grid.last[1]?.garbage, isTrue);
       expect(dst.score, 420);
+      expect(dst.energy, 4);
+      expect(dst.frozenCells, {(PlayerBoard.rows - 2, 3)});
       expect(dst.pendingGarbage, 2);
       expect(dst.shieldCharges, 1);
       expect(dst.pierceArmed, isTrue);

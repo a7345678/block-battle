@@ -85,6 +85,12 @@ class _BattleScreenState extends State<BattleScreen> {
       _battle.p1UseItem(1);
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.keyQ || key == LogicalKeyboardKey.keyR) {
+      if (event is KeyDownEvent) {
+        _battle.p1Power(key == LogicalKeyboardKey.keyR);
+      }
+      return KeyEventResult.handled;
+    }
 
     if (key == LogicalKeyboardKey.arrowLeft) {
       _battle.p2Left();
@@ -116,6 +122,12 @@ class _BattleScreenState extends State<BattleScreen> {
     }
     if (key == LogicalKeyboardKey.digit9 || key == LogicalKeyboardKey.numpad9) {
       _battle.p2UseItem(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.digit4 || key == LogicalKeyboardKey.digit5) {
+      if (event is KeyDownEvent) {
+        _battle.p2Power(key == LogicalKeyboardKey.digit5);
+      }
       return KeyEventResult.handled;
     }
 
@@ -236,6 +248,7 @@ class _PortraitOppositeEnds extends StatelessWidget {
               onRotate: battle.p1RotateCw,
               onHold: battle.p1Hold,
               onUseItem: battle.p1UseItem,
+              onPower: battle.p1Power,
             ),
           ),
         ),
@@ -252,6 +265,7 @@ class _PortraitOppositeEnds extends StatelessWidget {
             onRotate: battle.p2RotateCw,
             onHold: battle.p2Hold,
             onUseItem: battle.p2UseItem,
+            onPower: battle.p2Power,
           ),
         ),
       ],
@@ -267,8 +281,8 @@ class _CenterStatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g1 = battle.p1.pendingGarbage;
-    final g2 = battle.p2.pendingGarbage;
+    final g1 = battle.p1.energy;
+    final g2 = battle.p2.energy;
     return Container(
       height: 28,
       padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -492,6 +506,7 @@ class _LandscapeSideBySide extends StatelessWidget {
             onRotate: battle.p1RotateCw,
             onHold: battle.p1Hold,
             onUseItem: battle.p1UseItem,
+            onPower: battle.p1Power,
           ),
         ),
         _LandscapeStatusRail(battle: battle, layoutMenu: layoutMenu),
@@ -508,6 +523,7 @@ class _LandscapeSideBySide extends StatelessWidget {
             onRotate: battle.p2RotateCw,
             onHold: battle.p2Hold,
             onUseItem: battle.p2UseItem,
+            onPower: battle.p2Power,
           ),
         ),
       ],
@@ -523,8 +539,8 @@ class _LandscapeStatusRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g1 = battle.p1.pendingGarbage;
-    final g2 = battle.p2.pendingGarbage;
+    final g1 = battle.p1.energy;
+    final g2 = battle.p2.energy;
     return Container(
       width: 36,
       padding: const EdgeInsets.symmetric(vertical: 6),

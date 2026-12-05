@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'bag.dart';
 import 'items.dart';
 import 'tetromino.dart';
@@ -9,17 +11,28 @@ class Cell {
   final bool garbage;
 }
 
+enum FrostImpact { noTarget, blocked, hit }
+
 class PlayerBoard {
-  PlayerBoard({this.name = '玩家', ItemDropBag? itemBag})
-    : itemBag = itemBag ?? ItemDropBag() {
+  PlayerBoard({
+    this.name = '玩家',
+    ItemDropBag? itemBag,
+    this.awardItems = true,
+    Random? random,
+  }) : itemBag = itemBag ?? ItemDropBag(),
+       _random = random ?? Random() {
     _spawn();
   }
 
-  static const int cols = 10;
-  static const int rows = 20;
+  static const int cols = 9;
+  static const int rows = 16;
+  static const int powerCost = 3;
+  static const int maxEnergy = 6;
 
   final String name;
   final ItemDropBag itemBag;
+  final bool awardItems;
+  final Random _random;
 
   final List<List<Cell?>> grid = List.generate(
     rows,
@@ -39,6 +52,7 @@ class PlayerBoard {
   int linesCleared = 0;
   int attackSent = 0;
   int score = 0;
+  int energy = 0;
   int pendingGarbage = 0;
   bool toppedOut = false;
   int _lockDelayTicks = 0;
@@ -53,6 +67,8 @@ class PlayerBoard {
   DateTime? doubleUntil;
   DateTime? blindUntil;
   DateTime? lockRotateUntil;
+  DateTime? frostUntil;
+  final frozenCells = <(int, int)>{};
 
   /// Latest line-clear explode FX (1–4 tiers). UI keys off [ClearBurst.id].
   ClearBurst? clearBurst;
@@ -80,7 +96,7 @@ class PlayerBoard {
     return until != null && DateTime.now().isBefore(until);
   }
 
-  void reset() {
+  void reset({PieceType? firstPiece}) {
     for (final row in grid) {
       row.fillRange(0, cols, null);
     }
@@ -89,6 +105,7 @@ class PlayerBoard {
     linesCleared = 0;
     attackSent = 0;
     score = 0;
+    energy = 0;
     pendingGarbage = 0;
     toppedOut = false;
     _lockDelayTicks = 0;
@@ -100,8 +117,10 @@ class PlayerBoard {
     doubleUntil = null;
     blindUntil = null;
     lockRotateUntil = null;
+    clearFrost();
     inventory.clear();
     active = null;
+    if (firstPiece != null) _bag.seedFront([firstPiece]);
     _spawn();
   }
 
@@ -117,12 +136,15 @@ class PlayerBoard {
   }
 
   bool _fits(Tetromino piece, int row, int col) {
+    final frostActive = frostUntil?.isAfter(DateTime.now()) ?? false;
     for (final (dr, dc) in piece.cells) {
       final r = row + dr;
       final c = col + dc;
       if (c < 0 || c >= cols || r >= rows) return false;
       if (r < 0) continue;
-      if (grid[r][c] != null) return false;
+      if (grid[r][c] != null || (frostActive && frozenCells.contains((r, c)))) {
+        return false;
+      }
     }
     return true;
   }
@@ -214,6 +236,7 @@ class PlayerBoard {
     final shardCells = _snapshotFullRows(fullRows);
     final cleared = _clearLines();
     linesCleared += cleared;
+    energy = min(maxEnergy, energy + cleared);
 
     var base = 0;
     final drops = <ItemType>[];
@@ -226,8 +249,10 @@ class PlayerBoard {
         rows: List<int>.unmodifiable(fullRows),
         cells: List<ClearedCell>.unmodifiable(shardCells),
       );
-      drops.addAll(itemBag.rollDrops(cleared.clamp(1, 4)));
-      _applyItemDrops(drops, cleared.clamp(1, 4));
+      if (awardItems) {
+        drops.addAll(itemBag.rollDrops(cleared.clamp(1, 4)));
+        _applyItemDrops(drops, cleared.clamp(1, 4));
+      }
     }
 
     var attack = _attackForClears(cleared);
@@ -248,7 +273,6 @@ class PlayerBoard {
       pendingGarbage = 0;
     }
 
-    attackSent += attack;
     holdUsed = false;
     _spawn();
     return LockResult(
@@ -403,8 +427,54 @@ class PlayerBoard {
     return removed;
   }
 
-  void armShield() {
-    shieldCharges = shieldMaxCharges;
+  bool spendEnergy(int cost) {
+    if (energy < cost) return false;
+    energy -= cost;
+    return true;
+  }
+
+  void armShield({int charges = shieldMaxCharges}) {
+    shieldCharges = charges;
+  }
+
+  bool blockHostileItem({bool pierce = false}) {
+    if (pierce || shieldCharges == 0) return false;
+    shieldCharges--;
+    return true;
+  }
+
+  FrostImpact receiveFrost({int count = 2, bool pierce = false}) {
+    if (toppedOut) return FrostImpact.noTarget;
+    final now = DateTime.now();
+    if (!(frostUntil?.isAfter(now) ?? false)) clearFrost();
+    final activeCells = {
+      for (final (row, col) in active?.cells ?? const <(int, int)>[])
+        (activeRow + row, activeCol + col),
+    };
+    final columns = List.generate(cols, (col) => col)..shuffle(_random);
+    final added = <(int, int)>[];
+    for (final col in columns) {
+      if (added.length >= count || frozenCells.length + added.length >= 4) {
+        break;
+      }
+      final first = grid.indexWhere((row) => row[col] != null);
+      final cell = ((first == -1 ? rows : first) - 1, col);
+      if (cell.$1 >= rows ~/ 2 &&
+          !activeCells.contains(cell) &&
+          !frozenCells.contains(cell)) {
+        added.add(cell);
+      }
+    }
+    if (added.isEmpty) return FrostImpact.noTarget;
+    if (blockHostileItem(pierce: pierce)) return FrostImpact.blocked;
+    frozenCells.addAll(added);
+    frostUntil = now.add(frostDuration);
+    return FrostImpact.hit;
+  }
+
+  void clearFrost() {
+    frozenCells.clear();
+    frostUntil = null;
   }
 
   void armPierce() {
@@ -451,6 +521,10 @@ class PlayerBoard {
     }
     if (doubleUntil case final expiry? when !expiry.isAfter(now)) {
       doubleUntil = null;
+      changed = true;
+    }
+    if (frostUntil case final expiry? when !expiry.isAfter(now)) {
+      clearFrost();
       changed = true;
     }
     final count = itemEffects.length;

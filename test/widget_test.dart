@@ -15,6 +15,7 @@ void main() {
     expect(find.text('方块对战'), findsOneWidget);
     expect(find.text('同屏对战'), findsOneWidget);
     expect(find.text('联机对战'), findsOneWidget);
+    expect(find.text('单人挑战'), findsOneWidget);
     expect(find.text('练单词'), findsNothing);
     expect(find.textContaining('横屏（并列）'), findsOneWidget);
   });
@@ -114,8 +115,11 @@ void main() {
       lessThan(tester.getCenter(boards.last).dx),
     );
     final size = tester.getSize(boards.first);
-    expect(size.height, greaterThan(300));
-    expect(size.aspectRatio, closeTo(0.5, 0.001));
+    expect(size.height, greaterThan(270));
+    expect(
+      size.aspectRatio,
+      closeTo(PlayerBoard.cols / PlayerBoard.rows, 0.001),
+    );
     final left = controlRect('左移', 0);
     final right = controlRect('右移', 0);
     final softDrop = controlRect('软降', 0);
@@ -155,11 +159,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 220));
 
     expect(
-      find.descendant(of: boards.first, matching: find.text('施放 · 垃圾锤')),
+      find.descendant(of: boards.first, matching: find.text('施放 · 冰锤')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: boards.last, matching: find.text('垃圾锤 · 命中')),
+      find.descendant(of: boards.last, matching: find.text('冰锤 · 命中')),
       findsOneWidget,
     );
   });

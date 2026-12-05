@@ -48,6 +48,15 @@ class HomeScreen extends StatelessWidget {
                               ?.copyWith(fontSize: 44, color: cs.primary),
                         ),
                         const SizedBox(height: 12),
+                        FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(220, 48),
+                          ),
+                          onPressed: () =>
+                              Navigator.of(context).pushNamed('/solo'),
+                          child: const Text('单人挑战'),
+                        ),
+                        const SizedBox(height: 12),
                         Text(
                           '同屏双人（竖屏对坐 / 横屏并列）· 或 WebRTC 联机',
                           textAlign: TextAlign.center,

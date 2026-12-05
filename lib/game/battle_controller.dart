@@ -54,44 +54,62 @@ class BattleController extends ChangeNotifier {
 
   void _onGravity() {
     if (phase != BattlePhase.playing) return;
-    _applyGravity(p1, toOpponent: p2);
-    _applyGravity(p2, toOpponent: p1);
+    _applyGravity(p1);
+    _applyGravity(p2);
     _checkWinner();
     notifyListeners();
   }
 
-  void _applyGravity(PlayerBoard board, {required PlayerBoard toOpponent}) {
+  void _applyGravity(PlayerBoard board) {
     final result = board.tickGravity();
     if (!result.locked) return;
     _playLockSfx(result);
-    _deliverAttack(board, toOpponent, result.attack, pierce: result.pierce);
   }
 
-  void _deliverAttack(
-    PlayerBoard attacker,
-    PlayerBoard defender,
-    int attack, {
-    required bool pierce,
-  }) {
-    if (attack <= 0) return;
-    final landed = defender.receiveAttack(attack, pierce: pierce);
-    if (landed < attack) {
-      defender.showItemEffect(ItemType.shield, ItemEffectKind.blocked);
-      GameSfx.item(ItemEffectKind.blocked);
+  FrostImpact _applyFrost(PlayerBoard caster, PlayerBoard target) {
+    final impact = target.receiveFrost(
+      count: caster.hasDoubleActive ? 4 : 2,
+      pierce: caster.pierceArmed,
+    );
+    if (impact == FrostImpact.noTarget) return impact;
+    caster.consumePierceIfArmed();
+    if (impact == FrostImpact.hit) {
+      caster.attackSent++;
+      caster.score += attackScorePerLandedLine;
+      target.showItemEffect(ItemType.garbageHammer, ItemEffectKind.hit);
+    } else {
+      target.showItemEffect(ItemType.shield, ItemEffectKind.blocked);
     }
-    if (pierce && landed > 0) {
-      defender.showItemEffect(ItemType.pierceArrow, ItemEffectKind.hit);
+    return impact;
+  }
+
+  void p1Power(bool defense) => _usePower(p1, p2, defense);
+  void p2Power(bool defense) => _usePower(p2, p1, defense);
+
+  void _usePower(PlayerBoard caster, PlayerBoard target, bool defense) {
+    if (phase != BattlePhase.playing || caster.energy < PlayerBoard.powerCost) {
+      return;
     }
-    if (pierce) attacker.consumePierceIfArmed();
-    if (landed > 0) {
-      attacker.score += landed * attackScorePerLandedLine;
+    if (defense) {
+      if (caster.shieldCharges > 0) return;
+      caster.armShield(charges: 1);
+      caster.showItemEffect(ItemType.shield, ItemEffectKind.cast);
+      GameSfx.item(ItemEffectKind.cast);
+    } else {
+      final impact = _applyFrost(caster, target);
+      if (impact == FrostImpact.noTarget) return;
+      caster.showItemEffect(ItemType.garbageHammer, ItemEffectKind.cast);
+      GameSfx.item(
+        impact == FrostImpact.hit ? ItemEffectKind.hit : ItemEffectKind.blocked,
+      );
     }
+    caster.spendEnergy(PlayerBoard.powerCost);
+    notifyListeners();
   }
 
   void _playLockSfx(TickResult result) {
     if (result.cleared > 0) {
       GameSfx.clear(result.cleared);
-      if (result.attack > 0) GameSfx.attack();
     } else {
       GameSfx.lock();
     }
@@ -148,7 +166,7 @@ class BattleController extends ChangeNotifier {
 
   void p1Hard() {
     if (phase != BattlePhase.playing) return;
-    _doHardDrop(p1, toOpponent: p2);
+    _doHardDrop(p1);
     _afterMove();
   }
 
@@ -196,7 +214,7 @@ class BattleController extends ChangeNotifier {
 
   void p2Hard() {
     if (phase != BattlePhase.playing) return;
-    _doHardDrop(p2, toOpponent: p1);
+    _doHardDrop(p2);
     _afterMove();
   }
 
@@ -236,22 +254,11 @@ class BattleController extends ChangeNotifier {
     var sound = ItemEffectKind.cast;
     switch (item) {
       case ItemType.garbageHammer:
-        final pierce = self.pierceArmed;
-        final landed = opponent.injectGarbageNow(
-          garbageHammerLines,
-          pierce: pierce,
-        );
-        if (pierce) self.consumePierceIfArmed();
-        self.attackSent += landed;
-        if (landed < garbageHammerLines) {
-          opponent.showItemEffect(ItemType.shield, ItemEffectKind.blocked);
-          sound = ItemEffectKind.blocked;
-        }
-        if (landed > 0) {
-          self.score += landed * attackScorePerLandedLine;
-          opponent.showItemEffect(item, ItemEffectKind.hit);
-          sound = ItemEffectKind.hit;
-        }
+        sound = switch (_applyFrost(self, opponent)) {
+          FrostImpact.hit => ItemEffectKind.hit,
+          FrostImpact.blocked => ItemEffectKind.blocked,
+          FrostImpact.noTarget => ItemEffectKind.cast,
+        };
       case ItemType.pierceArrow:
         self.armPierce();
       case ItemType.doubleBomb:
@@ -261,29 +268,31 @@ class BattleController extends ChangeNotifier {
       case ItemType.sweep:
         self.sweepBottom();
       case ItemType.blind:
-        opponent.applyBlind();
-        opponent.showItemEffect(item, ItemEffectKind.hit);
-        sound = ItemEffectKind.hit;
       case ItemType.lockKey:
-        opponent.applyLockKey();
-        opponent.showItemEffect(item, ItemEffectKind.hit);
-        sound = ItemEffectKind.hit;
+        if (opponent.blockHostileItem()) {
+          opponent.showItemEffect(ItemType.shield, ItemEffectKind.blocked);
+          sound = ItemEffectKind.blocked;
+        } else {
+          item == ItemType.blind
+              ? opponent.applyBlind()
+              : opponent.applyLockKey();
+          opponent.showItemEffect(item, ItemEffectKind.hit);
+          sound = ItemEffectKind.hit;
+        }
     }
     GameSfx.item(sound);
     _checkWinner();
     notifyListeners();
   }
 
-  void _doHardDrop(PlayerBoard board, {required PlayerBoard toOpponent}) {
+  void _doHardDrop(PlayerBoard board) {
     if (board.active == null || board.toppedOut) return;
     GameSfx.hard();
     while (board.softDrop()) {}
     final result = board.lockPiece();
     if (result.cleared > 0) {
       GameSfx.clear(result.cleared);
-      if (result.attack > 0) GameSfx.attack();
     }
-    _deliverAttack(board, toOpponent, result.attack, pierce: result.pierce);
   }
 
   @override
