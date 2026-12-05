@@ -1,0 +1,81 @@
+name: Publish web production build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: block-battle-web-production
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Flutter
+        run: |
+          git clone --depth 1 --branch 3.44.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Test and build the web release
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter test --no-pub
+          flutter build web --release --no-pub --base-href /block-battle/ --output build/web-production
+          test -s build/web-production/main.dart.js
+          test -s build/web-production/privacy.html
+          grep -Fq '<base href="/block-battle/">' build/web-production/index.html
+          printf '%s\n' "$GITHUB_SHA" > build/web-production/revision.txt
+          mkdir build/publish
+          mv build/web-production build/publish/block-battle
+      - uses: actions/upload-artifact@v6
+        with:
+          name: block-battle-web-production
+          path: build/publish/
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: block-battle-web-production
+          path: ${{ runner.temp }}/publish
+      - name: Update the deployment branch
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then
+            echo "main moved during the build. Its newer workflow will publish the release."
+            exit 0
+          fi
+          publish_root="$RUNNER_TEMP/publish"
+          test "$(cat "$publish_root/block-battle/revision.txt")" = "$GITHUB_SHA"
+          parent="$(git ls-remote origin refs/heads/web-production | cut -f1)"
+          if [ -n "$parent" ]; then
+            git fetch --depth 1 origin "$parent"
+            set -- -p "$parent"
+          else
+            set --
+          fi
+          export GIT_INDEX_FILE="$RUNNER_TEMP/web-production-index"
+          git --git-dir="$GITHUB_WORKSPACE/.git" --work-tree="$publish_root" -C "$publish_root" add --all
+          tree="$(git write-tree)"
+          release="$(git commit-tree "$tree" "$@" -m "Publish web build from $GITHUB_SHA")"
+          git push origin "$release:refs/heads/web-production"
