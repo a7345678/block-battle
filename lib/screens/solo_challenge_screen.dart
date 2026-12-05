@@ -22,6 +22,7 @@ class _SoloChallengeScreenState extends State<SoloChallengeScreen> {
   static const _bestKey = 'solo.90s.highScore';
   static final _defenseButtonStyle = FilledButton.styleFrom(
     minimumSize: const Size(0, 48),
+    visualDensity: VisualDensity.standard,
   );
   late final SoloChallenge _challenge;
   late final AppLifecycleListener _lifecycle;

@@ -119,7 +119,11 @@ void main() {
       expect(tester.getCenter(find.text('左移')).dy, greaterThan(board.bottom));
       for (final label in ['护盾', '解冻']) {
         final button = find.widgetWithText(FilledButton, label);
-        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+        final surface = find.descendant(
+          of: button,
+          matching: find.byType(Material),
+        );
+        expect(tester.getSize(surface).height, greaterThanOrEqualTo(48));
       }
       final game = tester
           .widgetList<ListenableBuilder>(find.byType(ListenableBuilder))
