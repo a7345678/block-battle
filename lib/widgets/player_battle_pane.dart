@@ -23,6 +23,7 @@ class PlayerBattlePane extends StatelessWidget {
     this.onPower,
     required this.finished,
     this.alignment = Alignment.center,
+    this.expandPortraitBoard = false,
   });
 
   final PlayerBoard board;
@@ -37,8 +38,73 @@ class PlayerBattlePane extends StatelessWidget {
   final void Function(bool defense)? onPower;
   final bool finished;
   final Alignment alignment;
+  final bool expandPortraitBoard;
 
   static const double _sideW = 46;
+
+  Widget _nextPiece() => _SideBox(
+    width: _sideW,
+    title: '下一个',
+    accent: accent,
+    child: _NextPieces(board: board, accent: accent),
+  );
+
+  Widget _heldPiece() => _SideBox(
+    width: _sideW,
+    title: '暂存',
+    accent: accent,
+    onTap: onHold,
+    child: MiniPiece(type: board.hold, size: 26, accent: accent),
+  );
+
+  Widget _controls(
+    ControlGroup group,
+    Size size,
+    double gap, {
+    double? groupGap,
+  }) => TouchControls(
+    accent: accent,
+    group: group,
+    buttonSize: size,
+    gap: gap,
+    groupGap: groupGap,
+    rotateLocked: board.isRotateLocked,
+    onLeft: onLeft,
+    onRight: onRight,
+    onSoft: onSoft,
+    onHard: onHard,
+    onRotate: onRotate,
+  );
+
+  Widget _battleBoard() =>
+      _BattleBoard(board: board, accent: accent, finished: finished);
+
+  Widget _portraitLayout(double width) {
+    const gap = 7.0;
+    const groupGap = 18.0;
+    final buttonWidth = math.min(100.0, (width - 3 * gap - groupGap) / 5);
+    return Column(
+      children: [
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(height: 90, child: _nextPiece()),
+              Expanded(child: Center(child: _battleBoard())),
+              SizedBox(height: 55, child: _heldPiece()),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        _controls(
+          ControlGroup.all,
+          Size(buttonWidth, 76),
+          gap,
+          groupGap: groupGap,
+        ),
+      ],
+    );
+  }
 
   Widget _rail(
     Widget preview,
@@ -107,18 +173,7 @@ class PlayerBattlePane extends StatelessWidget {
               ),
             ),
           SizedBox(height: sectionGap),
-          TouchControls(
-            accent: accent,
-            group: group,
-            buttonSize: buttonSize,
-            gap: buttonGap,
-            rotateLocked: board.isRotateLocked,
-            onLeft: onLeft,
-            onRight: onRight,
-            onSoft: onSoft,
-            onHard: onHard,
-            onRotate: onRotate,
-          ),
+          _controls(group, buttonSize, buttonGap),
         ],
       ),
     );
@@ -148,6 +203,9 @@ class PlayerBattlePane extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, space) {
           final height = space.maxHeight;
+          if (expandPortraitBoard && height > space.maxWidth) {
+            return _portraitLayout(space.maxWidth);
+          }
           final boardWidthForHeight =
               height * PlayerBoard.cols / PlayerBoard.rows;
           final railGap = math.min(4.0, space.maxWidth * .025);
@@ -176,38 +234,17 @@ class PlayerBattlePane extends StatelessWidget {
               child: Row(
                 children: [
                   _rail(
-                    _SideBox(
-                      width: _sideW,
-                      title: '下一个',
-                      accent: accent,
-                      child: _NextPieces(board: board, accent: accent),
-                    ),
+                    _nextPiece(),
                     ControlGroup.movement,
                     0,
                     movementWidth,
                     height,
                   ),
                   SizedBox(width: railGap),
-                  Flexible(
-                    child: _BattleBoard(
-                      board: board,
-                      accent: accent,
-                      finished: finished,
-                    ),
-                  ),
+                  Flexible(child: _battleBoard()),
                   SizedBox(width: railGap),
                   _rail(
-                    _SideBox(
-                      width: _sideW,
-                      title: '暂存',
-                      accent: accent,
-                      onTap: onHold,
-                      child: MiniPiece(
-                        type: board.hold,
-                        size: 26,
-                        accent: accent,
-                      ),
-                    ),
+                    _heldPiece(),
                     ControlGroup.actions,
                     1,
                     actionWidth,

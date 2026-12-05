@@ -5,6 +5,7 @@ import 'package:block_battle/audio/game_sfx.dart';
 import 'package:block_battle/game/player_board.dart';
 import 'package:block_battle/game/solo_challenge.dart';
 import 'package:block_battle/game/tetromino.dart';
+import 'package:block_battle/widgets/board_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -100,6 +101,10 @@ void main() {
   testWidgets(
     'single player opens, displays its defenses and persists the result',
     (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({'solo.90s.highScore': 20});
       await tester.pumpWidget(const BlockBattleApp());
       await tester.tap(find.text('单人挑战'));
@@ -109,6 +114,13 @@ void main() {
       expect(find.text('1:30'), findsOneWidget);
       expect(find.text('护盾'), findsOneWidget);
       expect(find.text('解冻'), findsOneWidget);
+      final board = tester.getRect(find.byType(BoardView));
+      expect(board.width, greaterThan(270));
+      expect(tester.getCenter(find.text('左移')).dy, greaterThan(board.bottom));
+      for (final label in ['护盾', '解冻']) {
+        final button = find.widgetWithText(FilledButton, label);
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      }
       final game = tester
           .widgetList<ListenableBuilder>(find.byType(ListenableBuilder))
           .map((widget) => widget.listenable)
