@@ -1,9 +1,11 @@
 import 'room_code.dart';
 
+const publicGameUrl = 'https://h5.aigrowpark.com/block-battle/';
+
 /// Build a room URL at the same web deployment path as the current page.
 Uri roomInviteUri(Uri base, String code) {
   if ((base.scheme != 'http' && base.scheme != 'https') || base.host.isEmpty) {
-    base = Uri.parse('http://127.0.0.1/');
+    base = Uri.parse(publicGameUrl);
   }
   final page = base.path.endsWith('/index.html') ? base.resolve('.') : base;
   final path = page.path.endsWith('/') ? page.path : '${page.path}/';

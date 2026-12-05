@@ -61,6 +61,14 @@ void main() {
   });
 
   group('deep link', () {
+    test('native invites use the public game URL', () {
+      final link = roomInviteUri(Uri.parse('file:///app/Runner'), 'tbabcd23');
+      expect(
+        link.toString(),
+        'https://h5.aigrowpark.com/block-battle/?room=tbabcd23',
+      );
+    });
+
     test('builds a clean invite for a subdirectory deployment', () {
       const code = 'tbabcd23';
       final link = roomInviteUri(
