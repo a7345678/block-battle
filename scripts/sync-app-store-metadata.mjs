@@ -78,7 +78,7 @@ async function saveFields(request, type, current, attributes, relationships, loc
   console.log(`Verified ${type} in App Store Connect.`);
 }
 
-export async function syncMetadata(request) {
+export async function syncMetadata(request, { publishPrivacyUrl = true } = {}) {
   const { bundleId, platform, version, locale, alternateLocalizedName, appInfo, storeVersion, review } = metadata;
   const appFilters = new URLSearchParams({ 'filter[bundleId]': bundleId });
   const apps = await request('GET', `/v1/apps?${appFilters}`);
@@ -116,6 +116,7 @@ export async function syncMetadata(request) {
   const primaryInfo = infoLocales.find(({ attributes }) => attributes.locale === app.attributes.primaryLocale);
   const registeredName = currentInfo?.attributes.name ?? primaryInfo?.attributes.name ?? app.attributes.name;
   const localizedInfo = { ...appInfo, name: registeredName ?? appInfo.name };
+  if (!publishPrivacyUrl) delete localizedInfo.privacyPolicyUrl;
   const infoRelationship = {
     appInfo: { data: { type: 'appInfos', id: infoDraft.id } },
   };
@@ -142,6 +143,18 @@ export async function syncMetadata(request) {
   await saveFields(request, 'appStoreVersionLocalizations', currentVersion, storeVersion, versionRelationship, locale);
   await saveFields(request, 'appStoreReviewDetails', reviewDetail, review, versionRelationship);
   console.log(`Saved and verified draft ${versionDraft.attributes.versionString} for Apple app ${app.id}.`);
+  return versionDraft.id;
+}
+
+async function hasPublishedPrivacyPolicy() {
+  try {
+    const response = await fetch(metadata.appInfo.privacyPolicyUrl, {
+      signal: AbortSignal.timeout(8_000),
+    });
+    return response.ok && (await response.text()).includes(metadata.bundleId);
+  } catch {
+    return false;
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -152,7 +165,16 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       throw new Error(`Missing GitHub Actions secrets ${missingSecrets.join(', ')}.`);
     }
     const [keyId, privateKey] = secretNames.map((name) => process.env[name]);
-    await syncMetadata(createClient(keyId, privateKey));
+    const request = createClient(keyId, privateKey);
+    const publishPrivacyUrl = await hasPublishedPrivacyPolicy();
+    if (!publishPrivacyUrl) console.log('Kept the privacy URL because the expected page was unavailable.');
+    const versionId = await syncMetadata(request, { publishPrivacyUrl });
+    try {
+      const build = await request('GET', `/v1/appStoreVersions/${versionId}/build`, undefined, { optional: true });
+      console.log(build ? 'The version has an attached build.' : 'The version has no attached build.');
+    } catch (error) {
+      console.log(`Could not verify the attached build. ${error.message}`);
+    }
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

@@ -10,11 +10,11 @@
     "privacyPolicyUrl": "https://h5.aigrowpark.com/block-battle/privacy.html"
   },
   "storeVersion": {
-    "description": "和朋友来一局方块对战。两个人可以在同一台设备上对坐玩，也可以各用一台设备，通过房间链接开一场联机对战。\n\n• 同屏双人。竖屏上下对坐，横屏左右并排，可以在对战中切换布局。\n• 联机一对一。创建房间后分享链接，也可以输入房间号加入。\n• 消行攻击。连续消行可以向对手施压，使用道具改变战局。\n• 触控操作。两侧按键支持多指触控，移动、旋转和降落都有音效反馈。",
-    "keywords": "方块,益智,消除,双人,同屏,联机,对战,道具"
+    "description": "和朋友来一局方块对战，也可以独自试试 90 秒挑战。两个人可以同屏对坐，或各用一台设备，通过房间链接开一局。\n\n• 同屏双人。竖屏上下对坐，横屏左右并排，可以在对战中切换布局。\n• 联机一对一。创建房间后分享链接，也可以输入房间号加入。\n• 90 秒挑战。开局有随机缺口，方块越落越快，用护盾和解冻应对霜冻。\n• 主动攻防。在 9 × 16 棋盘上消行攒能量，冻结对手的棋格或准备护盾。\n• 触控操作。两侧按键支持多指触控，移动、旋转和降落都有音效反馈。",
+    "keywords": "方块,益智,消除,双人,同屏,联机,对战,道具,单人"
   },
   "review": {
     "demoAccountRequired": false,
-    "notes": "No account or review credentials are required. Open 同屏对战 on the home screen to play a two-player match on one device. Touch controls are provided for both players, with portrait and landscape layouts.\n\nTo test multiplayer, open 联机对战 and tap 创建房间 on one device. On a second device, open 联机对战, tap 加入房间, and enter the displayed room code. The match starts after the guest connects. The app also supports sending an HTTPS invitation link that opens the game in a compatible browser. Multiplayer uses PeerJS signaling and public STUN servers for WebRTC DataChannel connections."
+    "notes": "No account or review credentials are required. Open 单人挑战, then 开始挑战, to try the 90-second offline challenge with randomized openings, increasing drop speed, and defensive abilities. The highest score stays on the device. Open 同屏对战 on the home screen to play a two-player match on one device in portrait or landscape.\n\nTo test multiplayer, open 联机对战 and tap 创建房间 on one device. On a second device, open 联机对战, tap 加入房间, and enter the displayed room code. The match starts after the guest connects. The app also supports sending an HTTPS invitation link that opens the game in a compatible browser. Multiplayer uses PeerJS signaling and public STUN servers for WebRTC DataChannel connections."
   }
 }
