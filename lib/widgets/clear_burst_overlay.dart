@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../game/player_board.dart';
-import '../game/tetromino.dart';
 
 /// Shatter / 炸裂 overlay: cleared blocks break into flying shards.
 /// Intensity scales with clear tier 1–4; effects stay band-local for 2P readability.
@@ -139,7 +138,7 @@ List<_Shard> _buildShards(ClearBurst burst, Color accent, math.Random rng) {
   for (final cell in cells) {
     final color = cell.garbage
         ? const Color(0xFF9CA3AF)
-        : Tetromino(cell.type, 0).color;
+        : Color.lerp(accent, Colors.white, .08 * (cell.type.index % 3))!;
     out.addAll(
       _shardsForCell(
         row: cell.row,

@@ -5,13 +5,13 @@
 | 项目 | 内容 |
 | --- | --- |
 | 平台 | iOS（iPhone、iPad） |
-| 名称 | 方块对战 |
+| App Store 名称 | 方块对战·双人对决 |
 | 副标题 | 同屏双人和好友联机 |
 | Bundle ID | `com.a7345678.blockbattle` |
 | SKU | `block-battle-ios` |
 | 主要语言 | 简体中文 |
 | 类别 | 游戏，益智 |
-| 首发版本 | `1.0.0` |
+| App Store 草稿版本 | `1.0` |
 | 定价 | 免费 |
 | 隐私政策 | https://h5.aigrowpark.com/block-battle/privacy.html |
 | 支持页面 | [现有反馈入口](https://github.com/a7345678/block-battle/issues)，提审前补公开客服联系方式 |

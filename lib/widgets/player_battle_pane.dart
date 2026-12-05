@@ -294,16 +294,19 @@ class _NextPieces extends StatelessWidget {
         MiniPiece(type: board.nextQueue.first, size: 25, accent: accent),
         const SizedBox(height: 2),
         Semantics(
+          container: true,
           label: '能量 ${board.energy}/${PlayerBoard.maxEnergy}',
           child: SizedBox(
             width: 36,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: board.energy / PlayerBoard.maxEnergy,
-                minHeight: 4,
-                backgroundColor: const Color(0xFF283346),
-                color: accent,
+              child: ExcludeSemantics(
+                child: LinearProgressIndicator(
+                  value: board.energy / PlayerBoard.maxEnergy,
+                  minHeight: 4,
+                  backgroundColor: const Color(0xFF283346),
+                  color: accent,
+                ),
               ),
             ),
           ),

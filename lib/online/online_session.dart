@@ -169,6 +169,7 @@ class OnlineSession extends ChangeNotifier {
     void negotiate() {
       if (sentHello || !conn.open) return;
       sentHello = true;
+      _agreementTimer?.cancel();
       _agreementTimer = Timer(const Duration(seconds: 7), () {
         reject('联机握手超时，请确认双方已更新游戏后重试。');
       });
@@ -180,6 +181,10 @@ class OnlineSession extends ChangeNotifier {
         }),
       );
     }
+
+    _agreementTimer = Timer(const Duration(seconds: 18), () {
+      reject('对战连接超时，请检查网络后重试。');
+    });
 
     _openSub = conn.on('open').listen((_) => negotiate());
     _dataSub = conn.on('data').listen((data) {
