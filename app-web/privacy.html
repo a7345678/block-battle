@@ -49,8 +49,8 @@
     <h2>联机对战（可选）</h2>
     <p>当你使用「联机对战」时，本应用会通过 <strong>WebRTC DataChannel</strong> 在两台设备之间直接同步棋盘与操作。</p>
     <ul>
-      <li><strong>信令</strong>：连接 PeerJS 云服务 <code>0.peerjs.com</code>。PeerJS 信令和公共 STUN 服务会在建连时处理房间连接标识、IP 地址和连接候选信息。</li>
-      <li><strong>NAT 穿透</strong>：默认使用公共 STUN；严格对称 NAT 下可能连不上，可自行配置 TURN</li>
+      <li><strong>信令</strong>：连接 PeerJS 云服务 <code>0.peerjs.com</code>，处理房间连接标识和连接候选信息。</li>
+      <li><strong>直连</strong>：公共 STUN 服务在建连时会处理 IP 地址和端口。部分网络可能无法建立直连。</li>
       <li><strong>房间</strong>：靠短房间号加入，无额外配对密码</li>
       <li><strong>对战内容</strong>：房间号、棋盘快照与按键指令在对端之间传输；我方不托管这些内容</li>
     </ul>

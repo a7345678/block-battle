@@ -47,8 +47,8 @@ class PrivacyScreen extends StatelessWidget {
             title: '联机对战（可选）',
             body:
                 '使用「联机对战」时，应用通过 WebRTC DataChannel 在两台设备间直接同步棋盘与操作。'
-                'PeerJS 信令和公共 STUN 在建连时会处理房间连接标识、IP 地址和连接候选信息。'
-                '若双方处于严格对称 NAT，可能连不上，届时可自建 TURN。'
+                'PeerJS 信令会处理房间连接标识和连接候选信息。公共 STUN 在建连时会处理 IP 地址和端口。'
+                '使用直连时可能连不上。'
                 '房间靠短房间号加入（无额外配对密码）；对战数据 P2P，我方不托管。'
                 '不进入联机则不会发起上述连接。',
           ),

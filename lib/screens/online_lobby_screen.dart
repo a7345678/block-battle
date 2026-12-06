@@ -322,7 +322,7 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
                     ],
                     const SizedBox(height: 28),
                     Text(
-                      '信令：PeerJS 云（可自建）。STUN 默认开启；硬 NAT 可配 TURN。',
+                      '使用公共 STUN 直连，连接可能失败。',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
