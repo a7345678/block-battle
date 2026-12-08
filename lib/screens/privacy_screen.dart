@@ -41,7 +41,7 @@ class PrivacyScreen extends StatelessWidget {
           ),
           const _Section(
             title: '本地功能',
-            body: '单人挑战、同屏双人对战和音效均在本机完成。单人最高分仅保存在本机。',
+            body: '冰格关卡、单人挑战、同屏及人机对战在本机运行。单人最高分与关卡进度仅保存在本机。',
           ),
           const _Section(
             title: '联机对战（可选）',

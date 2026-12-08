@@ -9,7 +9,7 @@ import '../online/deep_link.dart';
 import '../online/online_session.dart';
 import '../online/room_code.dart';
 import '../widgets/game_icon.dart';
-import 'online_battle_screen.dart';
+import 'frost_duel_screen.dart';
 
 enum _LobbyMode { choose, create, join }
 
@@ -23,6 +23,7 @@ class OnlineLobbyScreen extends StatefulWidget {
 }
 
 class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
+  static const _testFlight = bool.fromEnvironment('BLOCK_BATTLE_TESTFLIGHT');
   late final OnlineSession _session;
   _LobbyMode _mode = _LobbyMode.choose;
   final _joinCtrl = TextEditingController();
@@ -65,7 +66,7 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
     if (!mounted) return;
     unawaited(GameSfx.unlock());
     await Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => OnlineBattleScreen(session: _session)),
+      MaterialPageRoute(builder: (_) => FrostDuelScreen(session: _session)),
     );
   }
 
@@ -119,12 +120,14 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
   Future<void> _share(BuildContext buttonContext) async {
     final code = _session.roomCode;
     if (code == null) return;
-    final link = roomInviteUri(Uri.base, code);
+    final link = _testFlight ? null : roomInviteUri(Uri.base, code);
+    final invite = '用 TestFlight 安装《方块对战》，在联机对战中输入房间号 $code。';
     final button = buttonContext.findRenderObject();
     try {
       await SharePlus.instance.share(
         ShareParams(
           uri: link,
+          text: _testFlight ? invite : null,
           sharePositionOrigin: button is RenderBox
               ? button.localToGlobal(Offset.zero) & button.size
               : null,
@@ -133,7 +136,10 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
       );
     } catch (_) {
       if (!mounted) return;
-      await _copyText(link.toString(), '房间链接已复制');
+      await _copyText(
+        link?.toString() ?? invite,
+        _testFlight ? '房间邀请已复制' : '房间链接已复制',
+      );
     }
   }
 
@@ -214,7 +220,7 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '短房间号 + 分享链接 · 主机权威同步',
+                      _testFlight ? '邀请使用同一内测版本的好友，凭房间号加入。' : '分享房间链接，邀请好友对战。',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.65),
@@ -258,14 +264,15 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
                           runSpacing: 8,
                           alignment: WrapAlignment.center,
                           children: [
-                            FilledButton(
-                              onPressed: _copyLink,
-                              child: const Text('复制链接'),
-                            ),
+                            if (!_testFlight)
+                              FilledButton(
+                                onPressed: _copyLink,
+                                child: const Text('复制链接'),
+                              ),
                             Builder(
                               builder: (buttonContext) => FilledButton.tonal(
                                 onPressed: () => _share(buttonContext),
-                                child: const Text('分享链接'),
+                                child: Text(_testFlight ? '分享邀请' : '分享链接'),
                               ),
                             ),
                             TextButton(

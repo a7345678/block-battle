@@ -260,7 +260,10 @@ class Peer extends StreamEventEmitter {
           final connectionId = payload["connectionId"];
           final connection = getConnection(peerId!, connectionId);
 
-          if (connection != null && connection.peerConnection != null) {
+          if (connection != null &&
+              (connection.peerConnection != null ||
+                  (connection is DataConnection &&
+                      type == ServerMessageType.Candidate))) {
             // Pass it on.
             connection.handleMessage(message);
           } else if (connectionId != null) {

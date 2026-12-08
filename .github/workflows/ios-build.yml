@@ -8,23 +8,34 @@ on:
       - 'assets/**'
       - 'packages/**'
       - 'pubspec.*'
+      - 'tool/testflight_package.sh'
       - '.github/workflows/ios-build.yml'
   push:
-    branches: [main, codex/ios-app-store]
+    branches: [main, codex/ios-app-store, 'codex/ios-beta/**']
     paths:
       - 'ios/**'
       - 'lib/**'
       - 'assets/**'
       - 'packages/**'
       - 'pubspec.*'
+      - 'tool/testflight_package.sh'
       - '.github/workflows/ios-build.yml'
   workflow_dispatch:
+    inputs:
+      build_number:
+        description: iOS build number
+        type: string
+        default: '2'
+      upload_to_testflight:
+        description: Sign the IPA and upload it to App Store Connect
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  unsigned-ios:
+  ios:
     runs-on: macos-26-intel
     timeout-minutes: 25
     steps:
@@ -43,7 +54,46 @@ jobs:
           flutter pub get --enforce-lockfile
       - name: Run Flutter tests
         run: flutter test --no-pub
-      - name: Build the unsigned iOS app
+      - name: Verify TestFlight signing is configured
+        if: startsWith(github.ref, 'refs/heads/codex/ios-beta/')
+        env:
+          HAS_CERTIFICATE: ${{ secrets.IOS_TESTFLIGHT_CERTIFICATE_BASE64 != '' }}
+          HAS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_TESTFLIGHT_CERTIFICATE_PASSWORD != '' }}
+          HAS_PROFILE: ${{ secrets.IOS_TESTFLIGHT_PROFILE_BASE64 != '' }}
+          HAS_APP_STORE_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID != '' }}
+          HAS_APP_STORE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY != '' }}
         run: |
-          flutter build ios --release --no-codesign --no-pub
-          test -f build/ios/iphoneos/Runner.app/PrivacyInfo.xcprivacy
+          printf 'Distribution certificate: %s\n' "$HAS_CERTIFICATE"
+          printf 'Certificate password: %s\n' "$HAS_CERTIFICATE_PASSWORD"
+          printf 'App Store profile: %s\n' "$HAS_PROFILE"
+          printf 'App Store Connect key ID: %s\n' "$HAS_APP_STORE_KEY_ID"
+          printf 'App Store Connect key: %s\n' "$HAS_APP_STORE_KEY"
+      - name: Build the unsigned iOS app
+        if: ${{ !inputs.upload_to_testflight }}
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number || '2' }}
+          BETA_VARIANT: ${{ startsWith(github.ref, 'refs/heads/codex/ios-beta/') }}
+        run: |
+          args=()
+          if [[ "$BETA_VARIANT" == true ]]; then
+            args+=(--build-name=1.0 --build-number="$BUILD_NUMBER" --dart-define=BLOCK_BATTLE_TESTFLIGHT=true)
+          fi
+          flutter build ios --release --no-codesign --no-pub "${args[@]}"
+          app=build/ios/iphoneos/Runner.app
+          test -s "$app/PrivacyInfo.xcprivacy"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.a7345678.blockbattle
+          if [[ "$BETA_VARIANT" == true ]]; then
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$BUILD_NUMBER"
+          fi
+          /usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$app/Info.plist"
+      - name: Sign and upload the TestFlight build
+        if: ${{ inputs.upload_to_testflight }}
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          IOS_TESTFLIGHT_CERTIFICATE_BASE64: ${{ secrets.IOS_TESTFLIGHT_CERTIFICATE_BASE64 }}
+          IOS_TESTFLIGHT_CERTIFICATE_PASSWORD: ${{ secrets.IOS_TESTFLIGHT_CERTIFICATE_PASSWORD }}
+          IOS_TESTFLIGHT_PROFILE_BASE64: ${{ secrets.IOS_TESTFLIGHT_PROFILE_BASE64 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: bash tool/testflight_package.sh "$BUILD_NUMBER"

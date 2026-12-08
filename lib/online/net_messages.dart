@@ -1,5 +1,5 @@
 // Wire protocol over the WebRTC DataChannel (JSON maps).
-const battleProtocolVersion = 2;
+const battleProtocolVersion = 3;
 
 abstract final class NetMsg {
   static const hello = 'hello';

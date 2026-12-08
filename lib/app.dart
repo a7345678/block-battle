@@ -2,10 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'online/deep_link.dart';
-import 'screens/battle_screen.dart';
+import 'screens/frost_challenge_screen.dart';
+import 'screens/frost_duel_screen.dart';
+import 'screens/frost_levels_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
-import 'screens/solo_challenge_screen.dart';
 import 'screens/online_lobby_screen.dart';
 
 class BlockBattleApp extends StatelessWidget {
@@ -63,8 +64,11 @@ class BlockBattleApp extends StatelessWidget {
         ),
       ),
       routes: {
-        '/solo': (_) => const SoloChallengeScreen(),
-        '/local': (_) => const BattleScreen(),
+        '/ice-levels': (_) => const FrostLevelsScreen(),
+        '/ice': (_) => const FrostChallengeScreen(),
+        '/solo': (_) => const FrostChallengeScreen(),
+        '/local': (_) => const FrostDuelScreen(),
+        '/computer': (_) => const FrostDuelScreen(computer: true),
         '/online': (_) => const OnlineLobbyScreen(),
         '/settings': (_) => const SettingsScreen(),
       },

@@ -1,10 +1,10 @@
 import 'dart:math';
 
-import 'package:block_battle/app.dart';
 import 'package:block_battle/audio/game_sfx.dart';
 import 'package:block_battle/game/player_board.dart';
 import 'package:block_battle/game/solo_challenge.dart';
 import 'package:block_battle/game/tetromino.dart';
+import 'package:block_battle/screens/solo_challenge_screen.dart';
 import 'package:block_battle/widgets/board_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,8 +106,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({'solo.90s.highScore': 20});
-      await tester.pumpWidget(const BlockBattleApp());
-      await tester.tap(find.text('单人挑战'));
+      await tester.pumpWidget(const MaterialApp(home: SoloChallengeScreen()));
       await tester.pumpAndSettle();
       await tester.tap(find.text('开始挑战'));
       await tester.pump();

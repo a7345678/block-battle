@@ -1,13 +1,8 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../widgets/game_icon.dart';
 
 import '../app.dart';
-import '../audio/game_sfx.dart';
-import 'battle_screen.dart';
-import 'online_lobby_screen.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -48,17 +43,30 @@ class HomeScreen extends StatelessWidget {
                               ?.copyWith(fontSize: 44, color: cs.primary),
                         ),
                         const SizedBox(height: 12),
-                        FilledButton.tonal(
+                        FilledButton(
                           style: FilledButton.styleFrom(
-                            minimumSize: const Size(220, 48),
+                            minimumSize: const Size(220, 54),
+                            backgroundColor: const Color(0xFFBCEAFF),
+                            foregroundColor: const Color(0xFF0B1321),
                           ),
                           onPressed: () =>
-                              Navigator.of(context).pushNamed('/solo'),
-                          child: const Text('单人挑战'),
+                              Navigator.of(context).pushNamed('/ice-levels'),
+                          child: const Text('冰格关卡'),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(220, 54),
+                            backgroundColor: const Color(0xFF294763),
+                            foregroundColor: const Color(0xFFDCF3FF),
+                          ),
+                          onPressed: () =>
+                              Navigator.of(context).pushNamed('/ice'),
+                          child: const Text('冰格挑战'),
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          '同屏双人（竖屏对坐 / 横屏并列）· 或 WebRTC 联机',
+                          '双人对战支持竖屏对坐和横屏并列',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.72),
@@ -73,14 +81,8 @@ class HomeScreen extends StatelessWidget {
                             backgroundColor: cs.primary,
                             foregroundColor: const Color(0xFF06201C),
                           ),
-                          onPressed: () {
-                            unawaited(GameSfx.unlock());
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const BattleScreen(),
-                              ),
-                            );
-                          },
+                          onPressed: () =>
+                              Navigator.of(context).pushNamed('/local'),
                           child: const Text(
                             '同屏对战',
                             style: TextStyle(
@@ -94,13 +96,17 @@ class HomeScreen extends StatelessWidget {
                           style: FilledButton.styleFrom(
                             minimumSize: const Size(220, 48),
                           ),
-                          onPressed: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const OnlineLobbyScreen(),
-                              ),
-                            );
-                          },
+                          onPressed: () =>
+                              Navigator.of(context).pushNamed('/computer'),
+                          child: const Text('人机对战'),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(220, 48),
+                          ),
+                          onPressed: () =>
+                              Navigator.of(context).pushNamed('/online'),
                           child: const Text(
                             '联机对战',
                             style: TextStyle(
@@ -109,34 +115,8 @@ class HomeScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 28),
-                        _Hint(
-                          title: '竖屏（对坐）',
-                          color: cs.primary,
-                          lines: const [
-                            '上半屏：玩家 1（整区旋转 180°）+ 顶端触控',
-                            '下半屏：玩家 2',
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        _Hint(
-                          title: '横屏（并列）',
-                          color: const Color(0xFF7BDFF2),
-                          lines: const [
-                            '左半屏玩家 1，右半屏玩家 2',
-                            '每块棋盘左侧移动，右侧旋转和降落',
-                            '← → 旋 软降 硬降；点 HOLD 暂存；双手可同时按',
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        _Hint(
-                          title: '桌面 / Web 键盘（可选）',
-                          color: const Color(0xFFF4A261),
-                          lines: const [
-                            'P1：A D · S · W · E · L',
-                            'P2：← → · ↓ · ↑ · Right Shift · 3',
-                          ],
-                        ),
+                        const SizedBox(height: 24),
+                        const Text('竖屏（对坐） · 横屏（并列）'),
                       ],
                     ),
                   ),
@@ -158,44 +138,6 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Hint extends StatelessWidget {
-  const _Hint({required this.title, required this.color, required this.lines});
-
-  final String title;
-  final Color color;
-  final List<String> lines;
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 4),
-          for (final line in lines)
-            Text(
-              line,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.55),
-                fontSize: 13,
-                height: 1.35,
-              ),
-            ),
-        ],
       ),
     );
   }

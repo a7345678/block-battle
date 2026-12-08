@@ -15,7 +15,9 @@ void main() {
     expect(find.text('方块对战'), findsOneWidget);
     expect(find.text('同屏对战'), findsOneWidget);
     expect(find.text('联机对战'), findsOneWidget);
-    expect(find.text('单人挑战'), findsOneWidget);
+    expect(find.text('冰格挑战'), findsOneWidget);
+    expect(find.text('冰格关卡'), findsOneWidget);
+    expect(find.text('人机对战'), findsOneWidget);
     expect(find.text('练单词'), findsNothing);
     expect(find.textContaining('横屏（并列）'), findsOneWidget);
   });

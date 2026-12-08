@@ -48,7 +48,9 @@
     .modes { display: grid; gap: .75rem; max-width: 17rem; margin: 2rem auto 1rem; }
     .modes a { padding: .8rem; border-radius: 2rem; background: #274351;
       color: #ecf6f8; text-decoration: none; font-weight: 650; }
-    .modes a:first-child { background: #79ded1; color: #09241e; }
+    .modes a[href="#/local"] { background: #79ded1; color: #09241e; }
+    .modes a[href="#/ice-levels"] { background: #bceaff; color: #0b1321; }
+    .modes a[href="#/ice"] { background: #294763; color: #dcf3ff; }
     .menu a:focus-visible, .menu summary:focus-visible { outline: 3px solid white; outline-offset: 3px; }
     #settings { position: absolute; top: max(1rem,env(safe-area-inset-top)); right: max(1rem,env(safe-area-inset-right)); color: #d1e1e8; }
     .menu details { margin: 1.5rem auto 0; text-align: left; font-size: .9rem; color: #bac7d4; }
@@ -60,17 +62,20 @@
   <main id="launcher">
     <div class="menu">
       <h1>方块对战</h1>
-      <p>同屏双人 · 好友联机 · 单人挑战</p>
-      <nav class="modes" aria-label="对战模式">
+      <p>同屏双人 · 人机 · 好友联机</p>
+      <nav class="modes" aria-label="游戏模式">
+        <a href="#/ice-levels">冰格关卡</a>
+        <a href="#/ice">冰格挑战</a>
         <a href="#/local">同屏对战</a>
+        <a href="#/computer">人机对战</a>
         <a href="#/online">联机对战</a>
-        <a href="#/solo">单人挑战</a>
       </nav>
       <a id="settings" href="#/settings">设置</a>
       <details>
         <summary>操作说明</summary>
         <p>竖屏上下对坐，横屏左右并排。对战中点旋转图标可切换布局。</p>
-        <p>电脑键盘：玩家 1 用 A、D、S、W、E、L，玩家 2 用方向键、右 Shift 和 3。</p>
+        <p>五个同色格相连即可消除，连消攒能量施放道具。</p>
+        <p>电脑键盘：玩家 1 用 WASD 定位，1、2 选块，E 放置，Q、R、F 用道具。玩家 2 用方向键定位，8、9 选块，回车放置，4、5、6 用道具。</p>
       </details>
       <p id="status" role="status"></p>
       <button id="retry" type="button" hidden>重新加载</button>

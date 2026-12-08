@@ -13,6 +13,9 @@ class Negotiator<T extends BaseConnection> {
   T connection;
   Negotiator(this.connection);
 
+  final _pendingCandidates = <RTCIceCandidate>[];
+  bool _hasRemoteDescription = false;
+
   Future<void> startConnection(PeerConnectOption options) async {
     final peerConnection = await _startPeerConnection();
     connection.peerConnection = peerConnection;
@@ -43,10 +46,17 @@ class Negotiator<T extends BaseConnection> {
 
     final peerConnection = connection.peerConnection;
     final provider = connection.provider;
+    if (peerConnection == null) return;
     logger.log("Setting remote description $sdp");
 
     try {
-      await peerConnection?.setRemoteDescription(description);
+      await peerConnection.setRemoteDescription(description);
+      _hasRemoteDescription = true;
+      final pending = List<RTCIceCandidate>.of(_pendingCandidates);
+      _pendingCandidates.clear();
+      for (final candidate in pending) {
+        await handleCandidate(candidate);
+      }
       logger.log("Set remoteDescription:$type for:${connection.peer}");
       if (type == "OFFER") {
         await _makeAnswer();
@@ -298,6 +308,8 @@ class Negotiator<T extends BaseConnection> {
 
   void cleanup() {
     logger.log("Cleaning up PeerConnection to ${connection.peer}");
+    _pendingCandidates.clear();
+    _hasRemoteDescription = false;
 
     final peerConnection = connection.peerConnection;
     final peerConnectionNotClosed = peerConnection?.signalingState !=
@@ -326,6 +338,12 @@ class Negotiator<T extends BaseConnection> {
   }
 
   Future<void> handleCandidate(RTCIceCandidate ice) async {
+    if (ice.candidate?.isNotEmpty != true) return;
+    if (!_hasRemoteDescription) {
+      // Trickle ICE can arrive before the peer connection or description exists.
+      if (_pendingCandidates.length < 128) _pendingCandidates.add(ice);
+      return;
+    }
     logger.log("handleCandidate: $ice");
 
     final peerConnection = connection.peerConnection;
