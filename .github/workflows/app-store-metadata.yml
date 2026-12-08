@@ -1,37 +1,28 @@
-name: App Store draft metadata
+name: Prepare TestFlight internal group
 
 on:
   push:
-    branches: ['codex/app-store-metadata-run/**']
+    branches: ['codex/app-store-metadata-run/beta-group-*']
 
 permissions:
   contents: read
 
 concurrency:
-  group: blockbattle-app-store-draft
+  group: blockbattle-testflight-setup
   cancel-in-progress: false
 
 jobs:
-  write-draft:
+  prepare:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Check script syntax
-        run: node --check scripts/sync-app-store-metadata.mjs
-      - name: Check where App Store credentials are configured
-        env:
-          KEY_ID_IN_VARIABLES: ${{ vars.APP_STORE_CONNECT_KEY_ID != '' }}
-          PRIVATE_KEY_IN_VARIABLES: ${{ vars.APP_STORE_CONNECT_PRIVATE_KEY != '' }}
-        run: |
-          printf 'Key ID found in Actions Variables: %s\n' "$KEY_ID_IN_VARIABLES"
-          printf 'Private key found in Actions Variables: %s\n' "$PRIVATE_KEY_IN_VARIABLES"
-      - name: Save and verify the App Store draft
+      - name: Prepare TestFlight internal group
         env:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
         run: |
-          node scripts/sync-app-store-metadata.mjs
-          echo 'App Store Connect confirmed the draft metadata.' >> "$GITHUB_STEP_SUMMARY"
+          node --check scripts/prepare-testflight.mjs
+          node scripts/prepare-testflight.mjs
