@@ -9,6 +9,7 @@ on:
       - 'packages/**'
       - 'pubspec.*'
       - 'tool/testflight_package.sh'
+      - '.github/actions/apple-signing/**'
       - '.github/workflows/ios-build.yml'
   push:
     branches: [main, codex/ios-app-store, 'codex/ios-beta/**']
@@ -19,15 +20,23 @@ on:
       - 'packages/**'
       - 'pubspec.*'
       - 'tool/testflight_package.sh'
+      - '.github/actions/apple-signing/**'
       - '.github/workflows/ios-build.yml'
   workflow_dispatch:
     inputs:
-      build_number:
-        description: iOS build number
+      marketing_version:
+        description: iOS version
         type: string
-        default: '2'
+        default: '1.0'
+      build_number:
+        description: Optional build number override. A new run otherwise uses its run number plus one.
+        type: string
+      verify_signing:
+        description: Produce and verify a signed IPA
+        type: boolean
+        default: false
       upload_to_testflight:
-        description: Sign the IPA and upload it to App Store Connect
+        description: Sign and upload to App Store Connect
         type: boolean
         default: false
 
@@ -35,6 +44,26 @@ permissions:
   contents: read
 
 jobs:
+  signing-configuration:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/codex/ios-beta/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: ios-release
+    steps:
+      - name: Check the team signing configuration
+        env:
+          TEAM: ${{ vars.APPLE_TEAM_ID != '' }}
+          KEY_ID: ${{ vars.APPLE_TEAM_API_KEY_ID != '' }}
+          ISSUER: ${{ vars.APPLE_TEAM_API_ISSUER_ID != '' }}
+          TEAM_KEY: ${{ secrets.APPLE_TEAM_API_PRIVATE_KEY != '' }}
+          DISTRIBUTION_KEY: ${{ secrets.APPLE_DISTRIBUTION_PRIVATE_KEY != '' }}
+        run: |
+          printf 'Apple Team ID configured: %s\n' "$TEAM"
+          printf 'Team Key ID configured: %s\n' "$KEY_ID"
+          printf 'Team Issuer ID configured: %s\n' "$ISSUER"
+          printf 'Team private key configured: %s\n' "$TEAM_KEY"
+          printf 'Distribution private key configured: %s\n' "$DISTRIBUTION_KEY"
+
   ios:
     runs-on: macos-26-intel
     timeout-minutes: 25
@@ -42,6 +71,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Validate the signing automation
+        run: |
+          bash -n .github/actions/apple-signing/setup.sh
+          bash -n .github/actions/apple-signing/cleanup.sh
+          bash -n tool/testflight_package.sh
+          node --test .github/actions/apple-signing/provision.test.mjs
       - name: Set up Flutter
         run: |
           git clone --depth 1 --branch 3.44.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
@@ -54,29 +89,16 @@ jobs:
           flutter pub get --enforce-lockfile
       - name: Run Flutter tests
         run: flutter test --no-pub
-      - name: Verify TestFlight signing is configured
-        if: startsWith(github.ref, 'refs/heads/codex/ios-beta/')
-        env:
-          HAS_CERTIFICATE: ${{ secrets.IOS_TESTFLIGHT_CERTIFICATE_BASE64 != '' }}
-          HAS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_TESTFLIGHT_CERTIFICATE_PASSWORD != '' }}
-          HAS_PROFILE: ${{ secrets.IOS_TESTFLIGHT_PROFILE_BASE64 != '' }}
-          HAS_APP_STORE_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID != '' }}
-          HAS_APP_STORE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY != '' }}
-        run: |
-          printf 'Distribution certificate: %s\n' "$HAS_CERTIFICATE"
-          printf 'Certificate password: %s\n' "$HAS_CERTIFICATE_PASSWORD"
-          printf 'App Store profile: %s\n' "$HAS_PROFILE"
-          printf 'App Store Connect key ID: %s\n' "$HAS_APP_STORE_KEY_ID"
-          printf 'App Store Connect key: %s\n' "$HAS_APP_STORE_KEY"
       - name: Build the unsigned iOS app
-        if: ${{ !inputs.upload_to_testflight }}
+        if: ${{ !inputs.verify_signing && !inputs.upload_to_testflight }}
         env:
           BUILD_NUMBER: ${{ inputs.build_number || '2' }}
+          MARKETING_VERSION: ${{ inputs.marketing_version || '1.0' }}
           BETA_VARIANT: ${{ startsWith(github.ref, 'refs/heads/codex/ios-beta/') }}
         run: |
           args=()
           if [[ "$BETA_VARIANT" == true ]]; then
-            args+=(--build-name=1.0 --build-number="$BUILD_NUMBER" --dart-define=BLOCK_BATTLE_TESTFLIGHT=true)
+            args+=(--build-name="$MARKETING_VERSION" --build-number="$BUILD_NUMBER" --dart-define=BLOCK_BATTLE_TESTFLIGHT=true)
           fi
           flutter build ios --release --no-codesign --no-pub "${args[@]}"
           app=build/ios/iphoneos/Runner.app
@@ -86,14 +108,55 @@ jobs:
             test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$BUILD_NUMBER"
           fi
           /usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$app/Info.plist"
-      - name: Sign and upload the TestFlight build
-        if: ${{ inputs.upload_to_testflight }}
+
+  testflight:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.verify_signing || inputs.upload_to_testflight) &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/codex/ios-beta/'))
+    needs: ios
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    environment: ios-release
+    concurrency:
+      group: apple-ios-signing
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Flutter
+        run: |
+          git clone --depth 1 --branch 3.44.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" pub get --enforce-lockfile
+      - name: Prepare Apple distribution signing
+        id: signing
+        uses: ./.github/actions/apple-signing
+        with:
+          bundle-id: com.a7345678.blockbattle
+          team-id: ${{ vars.APPLE_TEAM_ID }}
+          api-key-id: ${{ vars.APPLE_TEAM_API_KEY_ID }}
+          api-issuer-id: ${{ vars.APPLE_TEAM_API_ISSUER_ID }}
+          api-private-key: ${{ secrets.APPLE_TEAM_API_PRIVATE_KEY }}
+          distribution-private-key: ${{ secrets.APPLE_DISTRIBUTION_PRIVATE_KEY }}
+      - name: Export the signed IPA
         env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_PROFILE_NAME: ${{ steps.signing.outputs.profile-name }}
+          EXPORT_OPTIONS: ${{ steps.signing.outputs.export-options }}
           BUILD_NUMBER: ${{ inputs.build_number }}
-          IOS_TESTFLIGHT_CERTIFICATE_BASE64: ${{ secrets.IOS_TESTFLIGHT_CERTIFICATE_BASE64 }}
-          IOS_TESTFLIGHT_CERTIFICATE_PASSWORD: ${{ secrets.IOS_TESTFLIGHT_CERTIFICATE_PASSWORD }}
-          IOS_TESTFLIGHT_PROFILE_BASE64: ${{ secrets.IOS_TESTFLIGHT_PROFILE_BASE64 }}
-          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-        run: bash tool/testflight_package.sh "$BUILD_NUMBER"
+          MARKETING_VERSION: ${{ inputs.marketing_version || '1.0' }}
+          UPLOAD_TO_TESTFLIGHT: ${{ inputs.upload_to_testflight }}
+          APPLE_TEAM_API_KEY_ID: ${{ vars.APPLE_TEAM_API_KEY_ID }}
+          APPLE_TEAM_API_ISSUER_ID: ${{ vars.APPLE_TEAM_API_ISSUER_ID }}
+          APPLE_TEAM_API_PRIVATE_KEY: ${{ secrets.APPLE_TEAM_API_PRIVATE_KEY }}
+        run: |
+          build_number="${BUILD_NUMBER:-$((GITHUB_RUN_NUMBER + 1))}"
+          bash tool/testflight_package.sh "$build_number" "$MARKETING_VERSION" "$EXPORT_OPTIONS"
+      - name: Remove temporary signing files
+        if: ${{ always() && steps.signing.outputs.state-path != '' }}
+        env:
+          SIGNING_STATE: ${{ steps.signing.outputs.state-path }}
+          SIGNING_CLEANUP: ${{ steps.signing.outputs.cleanup-script }}
+        run: bash "$SIGNING_CLEANUP" "$SIGNING_STATE"

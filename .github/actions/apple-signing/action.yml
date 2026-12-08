@@ -1,0 +1,47 @@
+name: Apple App Store signing
+description: Provision and install team distribution signing for one Bundle ID
+inputs:
+  bundle-id:
+    description: Registered iOS Bundle ID
+    required: true
+  team-id:
+    description: Apple Developer Team ID
+    required: true
+  api-key-id:
+    description: App Store Connect Team API Key ID
+    required: true
+  api-issuer-id:
+    description: Issuer ID of the App Store Connect Team API key
+    required: true
+  api-private-key:
+    description: Team API private key in PEM format
+    required: true
+  distribution-private-key:
+    description: Stable RSA private key shared by the authorized team release workflows
+    required: true
+outputs:
+  profile-name:
+    description: Provisioning profile to configure on the app target
+    value: ${{ steps.setup.outputs.profile_name }}
+  export-options:
+    description: Path to Xcode export options for App Store distribution
+    value: ${{ steps.setup.outputs.export_options }}
+  state-path:
+    description: Temporary state to pass to the cleanup script when the job finishes
+    value: ${{ steps.setup.outputs.state_path }}
+  cleanup-script:
+    description: Path to the cleanup script for repos using this action remotely
+    value: ${{ steps.setup.outputs.cleanup_script }}
+runs:
+  using: composite
+  steps:
+    - id: setup
+      shell: bash
+      env:
+        APPLE_BUNDLE_ID: ${{ inputs.bundle-id }}
+        APPLE_TEAM_ID: ${{ inputs.team-id }}
+        APPLE_TEAM_API_KEY_ID: ${{ inputs.api-key-id }}
+        APPLE_TEAM_API_ISSUER_ID: ${{ inputs.api-issuer-id }}
+        APPLE_TEAM_API_PRIVATE_KEY: ${{ inputs.api-private-key }}
+        APPLE_DISTRIBUTION_PRIVATE_KEY: ${{ inputs.distribution-private-key }}
+      run: bash "$GITHUB_ACTION_PATH/setup.sh"
