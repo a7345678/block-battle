@@ -11,11 +11,11 @@ function encode(value) {
   return Buffer.from(JSON.stringify(value)).toString('base64url');
 }
 
-export function createClient(keyId, privateKey, send = fetch) {
+export function createClient(keyId, privateKey, send = fetch, issuer) {
   const key = createPrivateKey(privateKey);
   const now = Math.floor(Date.now() / 1000);
   const header = encode({ alg: 'ES256', kid: keyId, typ: 'JWT' });
-  const claims = encode({ sub: 'user', iat: now, exp: now + 300, aud: 'appstoreconnect-v1' });
+  const claims = encode({ ...(issuer ? { iss: issuer } : { sub: 'user' }), iat: now, exp: now + 300, aud: 'appstoreconnect-v1' });
   const unsignedToken = `${header}.${claims}`;
   const signature = sign('sha256', Buffer.from(unsignedToken), {
     key,
